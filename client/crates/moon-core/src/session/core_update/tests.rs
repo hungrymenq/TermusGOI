@@ -1,0 +1,999 @@
+//! Mutation proofs for the per-IP core-update queue.
+
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr};
+
+use super::*;
+use crate::feed::{ConnStatus, CoreEndpoint, FeedMsg, UpdateTarget};
+use crate::market::{MarketDataMode, MarketDataSource, MarketStore};
+use crate::session::CoreStore;
+use crate::session::store::CoreData;
+
+/// Retaining the old handle during reconnect would leave its retry loop sleeping or retrying
+/// beside the replacement feed. Exercise the same public entry point used by update respawns.
+#[test]
+fn backoff_explicit_reconnect_stops_the_old_retry_loop() {
+    let server: crate::config::ServerConfig = serde_json::from_str(
+        r#"{"id":91003,"uid":91003,"name":"reconnect fixture","synthetic":true}"#,
+    )
+    .unwrap();
+    let config = crate::config::AppConfig::headless(vec![server.clone()]);
+    let (handle, attempts, done) = crate::feed::tests::backoff_feed(server.clone());
+    let commands = handle.cmd_tx.clone();
+    attempts
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .unwrap();
+    assert!(matches!(
+        handle.rx.recv_timeout(std::time::Duration::from_secs(2)),
+        Ok(FeedMsg::Status(ConnStatus::Failed(_)))
+    ));
+    let mut manager = manager();
+    manager.sessions.push(crate::session::CoreSession {
+        id: server.id,
+        name: server.name.clone(),
+        group: server.group.clone(),
+        conn_sig: crate::session::conn_sig(&server),
+        handle,
+    });
+    assert!(manager.reconnect(server.id, &config, None));
+    done.recv_timeout(std::time::Duration::from_millis(500))
+        .unwrap();
+    assert!(
+        attempts.try_recv().is_err(),
+        "old feed retried after reconnect"
+    );
+    assert_eq!(manager.sessions.len(), 1);
+    drop(commands);
+    drop(manager);
+}
+
+/// Configuration-driven removal clears stop overrides, while reconnect keeps the same core alive.
+#[test]
+fn reconcile_removal_forgets_stop_overrides() {
+    let server: crate::config::ServerConfig = serde_json::from_str(
+        r#"{"id":91004,"uid":91004,"name":"removal fixture","synthetic":true}"#,
+    )
+    .unwrap();
+    let config = crate::config::AppConfig::headless(vec![server.clone()]);
+    let (_, handle) = crate::feed::trade_sound_test_feed();
+    let mut manager = manager();
+    manager.sessions.push(crate::session::CoreSession {
+        id: server.id,
+        name: server.name.clone(),
+        group: server.group.clone(),
+        conn_sig: crate::session::conn_sig(&server),
+        handle,
+    });
+    crate::feed::trade::note_stop_override(server.id, 77, crate::feed::OrderStopKind::VStop, false);
+
+    assert!(manager.reconnect(server.id, &config, None));
+    assert!(!crate::feed::trade::stop_overrides_for(server.id).is_empty());
+    manager.reconcile(&crate::config::AppConfig::headless(Vec::new()), None);
+
+    assert!(crate::feed::trade::stop_overrides_for(server.id).is_empty());
+}
+
+/// Build a manager with no feed threads, so queue transitions can be driven by retained store data.
+fn manager() -> SessionManager {
+    let market = MarketStore::shared(0.0);
+    let market_source = MarketDataSource::new(market.clone());
+    SessionManager {
+        blacklists_sent: std::sync::Mutex::new(HashMap::new()),
+        trade_sounds: Vec::new(),
+        trade_sound_epochs: HashMap::new(),
+        catchup_last: HashMap::new(),
+        catchup_unknown: Default::default(),
+        catchup_running: Default::default(),
+        sessions: Vec::new(),
+        config_order: Vec::new(),
+        feed_wake: None,
+        order_retirement: Default::default(),
+        store: CoreStore::default(),
+        market,
+        market_source,
+        mode: MarketDataMode::default(),
+        core_venue: HashMap::new(),
+        core_base: HashMap::new(),
+        core_provider: HashMap::new(),
+        providers: HashMap::new(),
+        wanted: HashMap::new(),
+        pending_drop: HashMap::new(),
+        wanted_orderbook: HashMap::new(),
+        pending_ob_drop: HashMap::new(),
+        last_cmd: HashMap::new(),
+        core_updates: CoreUpdateQueue::default(),
+        identity_respawns: Default::default(),
+    }
+}
+
+/// Return a ready core snapshot at `address`, with the update-completion inputs populated.
+fn ready_core(address: IpAddr) -> CoreData {
+    let mut data = CoreData::new();
+    data.status = ConnStatus::Ready;
+    data.endpoint = Some(CoreEndpoint {
+        address,
+        port: 8_888,
+    });
+    data.server_version = Some(100);
+    data.startup.state = crate::feed::CoreStartupState::Ready;
+    data
+}
+
+/// Insert one retained core snapshot into a test manager without opening a live feed.
+fn insert_core(manager: &mut SessionManager, core: CoreId, data: CoreData) {
+    manager.store.ensure(core);
+    *manager
+        .store
+        .core_mut(core)
+        .expect("ensure must create the requested core") = data;
+}
+
+/// `core_update.rs:pop_ready_lanes` must defer a ready sibling when another in-flight core moved
+/// onto its IP; deleting the cross-lane scan would start two simultaneous MoonBot updates there.
+#[test]
+fn moved_in_flight_core_blocks_a_ready_sibling_on_its_new_ip() {
+    let old_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1));
+    let shared_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 2));
+    let moved_core = 1;
+    let queued_core = 2;
+    let mut manager = manager();
+
+    insert_core(&mut manager, moved_core, ready_core(shared_ip));
+    insert_core(&mut manager, queued_core, ready_core(shared_ip));
+    manager.core_updates.phases.insert(
+        moved_core,
+        CoreUpdatePhase::Sent {
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            epoch0: 0,
+            sent_at_ms: 0,
+            rejects0: 0,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        old_ip,
+        Lane {
+            order: VecDeque::new(),
+            active: Some(moved_core),
+            stalled: false,
+        },
+    );
+    manager.core_updates.phases.insert(
+        queued_core,
+        CoreUpdatePhase::Queued {
+            lane: shared_ip,
+            held: false,
+            not_ready_since: None,
+        },
+    );
+    manager.core_updates.attempts.insert(
+        queued_core,
+        AttemptMeta {
+            started_ms: 0,
+            core_name: "queued".to_string(),
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            restarts0: 0,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        shared_ip,
+        Lane {
+            order: VecDeque::from([queued_core]),
+            active: None,
+            stalled: false,
+        },
+    );
+
+    manager.pop_ready_lanes(1);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(queued_core),
+            Some(CoreUpdatePhase::Queued { lane, .. }) if *lane == shared_ip
+        ),
+        "a live core that moved onto this IP must defer the sibling instead of starting it"
+    );
+}
+
+/// `core_update.rs:advance_in_flight_updates` must require `conn_epoch > epoch0`; changing it to
+/// `>=` accepts a core that never departed and lets its IP lane advance while the update runs.
+#[test]
+fn unchanged_connection_epoch_keeps_a_sent_update_out_of_waiting() {
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 0, 1, 1));
+    let core = 7;
+    let mut manager = manager();
+    let mut data = ready_core(ip);
+    data.conn_epoch = 41;
+    insert_core(&mut manager, core, data);
+    manager.core_updates.phases.insert(
+        core,
+        CoreUpdatePhase::Sent {
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            epoch0: 41,
+            sent_at_ms: 0,
+            rejects0: 0,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        ip,
+        Lane {
+            order: VecDeque::new(),
+            active: Some(core),
+            stalled: false,
+        },
+    );
+
+    manager.advance_in_flight_updates(1);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Sent { epoch0: 41, .. })
+        ),
+        "unchanged epoch proves the core never left Ready, so this update cannot enter Waiting"
+    );
+}
+
+/// `core_update.rs:advance_in_flight_updates` must require `conn_epoch > epoch1`; changing it
+/// to `>=` accepts the pre-respawn build and leaves the terminal reporting a stale MoonBot version.
+#[test]
+fn verifying_waits_for_a_fresh_connection_before_accepting_a_build() {
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 0, 1, 2));
+    let core = 8;
+    let epoch1 = 41;
+    let mut manager = manager();
+    let mut data = ready_core(ip);
+    data.conn_epoch = epoch1;
+    insert_core(&mut manager, core, data);
+    manager.core_updates.phases.insert(
+        core,
+        CoreUpdatePhase::Verifying {
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            epoch1,
+            sent_at_ms: 0,
+            left_at_ms: 1,
+            verify_at_ms: 1,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        ip,
+        Lane {
+            order: VecDeque::new(),
+            active: Some(core),
+            stalled: false,
+        },
+    );
+
+    manager.advance_in_flight_updates(2);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Verifying { epoch1: 41, .. })
+        ),
+        "the pre-respawn snapshot must not complete verification before a fresh client connects"
+    );
+
+    manager
+        .store
+        .core_mut(core)
+        .expect("inserted core must remain in the retained store")
+        .begin_connection_attempt();
+    manager.advance_in_flight_updates(3);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Verifying { .. })
+        ),
+        "a respawning core cannot verify while its old snapshot has been cleared"
+    );
+
+    let data = manager
+        .store
+        .core_mut(core)
+        .expect("inserted core must remain in the retained store");
+    data.apply(FeedMsg::Status(ConnStatus::Ready));
+    data.startup.state = crate::feed::CoreStartupState::Ready;
+    manager.advance_in_flight_updates(4);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Verifying { .. })
+        ),
+        "a new epoch alone cannot verify the update until the fresh client reports its build"
+    );
+
+    manager
+        .store
+        .core_mut(core)
+        .expect("inserted core must remain in the retained store")
+        .server_version = Some(101);
+    manager.advance_in_flight_updates(5);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Done(CoreUpdateOutcome::Succeeded {
+                from: Some(100),
+                to: 101,
+                to_suffix: None
+            }))
+        ),
+        "the fresh connection and fresh build must settle verification as the observed update"
+    );
+}
+
+/// `core_update.rs:active_from` must keep `Verifying` active; moving it to `None` starts a
+/// sibling update on the same IP while the first MoonBot update is still being verified.
+#[test]
+fn verifying_core_blocks_a_ready_sibling_on_its_new_ip() {
+    let old_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 3));
+    let shared_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 4));
+    let verifying_core = 3;
+    let queued_core = 4;
+    let mut manager = manager();
+
+    insert_core(&mut manager, verifying_core, ready_core(shared_ip));
+    insert_core(&mut manager, queued_core, ready_core(shared_ip));
+    manager.core_updates.phases.insert(
+        verifying_core,
+        CoreUpdatePhase::Verifying {
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            epoch1: 12,
+            sent_at_ms: 0,
+            left_at_ms: 1,
+            verify_at_ms: 1,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        old_ip,
+        Lane {
+            order: VecDeque::new(),
+            active: Some(verifying_core),
+            stalled: false,
+        },
+    );
+    manager.core_updates.phases.insert(
+        queued_core,
+        CoreUpdatePhase::Queued {
+            lane: shared_ip,
+            held: false,
+            not_ready_since: None,
+        },
+    );
+    manager.core_updates.attempts.insert(
+        queued_core,
+        AttemptMeta {
+            started_ms: 0,
+            core_name: "queued".to_string(),
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            restarts0: 0,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        shared_ip,
+        Lane {
+            order: VecDeque::from([queued_core]),
+            active: None,
+            stalled: false,
+        },
+    );
+
+    manager.pop_ready_lanes(2);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(queued_core),
+            Some(CoreUpdatePhase::Queued { lane, .. }) if *lane == shared_ip
+        ),
+        "a verifying core that moved onto this IP must defer the sibling instead of starting it"
+    );
+}
+
+/// `core_update.rs:current_lane` must recognize `Verifying` through `active_from`; replacing its
+/// guarded arm with only `Sent | Waiting` wedges the lane and leaves every same-IP sibling queued.
+#[test]
+fn settled_verifying_core_releases_its_lane_to_a_ready_sibling() {
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 5));
+    let verifying_core = 5;
+    let queued_core = 6;
+    let mut manager = manager();
+
+    let mut verifying_data = ready_core(ip);
+    verifying_data.conn_epoch = 12;
+    insert_core(&mut manager, verifying_core, verifying_data);
+    insert_core(&mut manager, queued_core, ready_core(ip));
+    manager.core_updates.phases.insert(
+        verifying_core,
+        CoreUpdatePhase::Verifying {
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            epoch1: 12,
+            sent_at_ms: 0,
+            left_at_ms: 1,
+            verify_at_ms: 1,
+        },
+    );
+    manager.core_updates.phases.insert(
+        queued_core,
+        CoreUpdatePhase::Queued {
+            lane: ip,
+            held: false,
+            not_ready_since: None,
+        },
+    );
+    manager.core_updates.attempts.insert(
+        queued_core,
+        AttemptMeta {
+            started_ms: 0,
+            core_name: "queued".to_string(),
+            target: UpdateTarget::Release,
+            from: Some(100),
+            from_suffix: None,
+            restarts0: 0,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        ip,
+        Lane {
+            order: VecDeque::from([queued_core]),
+            active: Some(verifying_core),
+            stalled: false,
+        },
+    );
+
+    manager.pop_ready_lanes(2);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(queued_core),
+            Some(CoreUpdatePhase::Queued { lane, .. }) if *lane == ip
+        ),
+        "the in-flight Verifying core must keep its same-IP sibling queued"
+    );
+
+    let data = manager
+        .store
+        .core_mut(verifying_core)
+        .expect("inserted core must remain in the retained store");
+    data.conn_epoch = 13;
+    data.server_version = Some(101);
+    manager.advance_in_flight_updates(3);
+    manager.pop_ready_lanes(3);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(queued_core),
+            Some(CoreUpdatePhase::Done(CoreUpdateOutcome::Failed(
+                UpdateFailure::NotSent
+            )))
+        ),
+        "once verification settles, the lane must pop and attempt its ready sibling"
+    );
+}
+
+/// `core_update.rs:advance_in_flight_updates` must check departure before rejection; reordering
+/// those branches reports a genuinely updating named build as refused and advances its IP lane.
+#[test]
+fn departed_named_update_enters_waiting_before_a_later_rejection_is_considered() {
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 0, 1, 3));
+    let core = 9;
+    let mut manager = manager();
+    let mut data = ready_core(ip);
+    data.conn_epoch = 43;
+    data.update_rejects = 8;
+    insert_core(&mut manager, core, data);
+    manager.core_updates.phases.insert(
+        core,
+        CoreUpdatePhase::Sent {
+            target: UpdateTarget::Named("MoonBot-F8".to_string()),
+            from: Some(100),
+            from_suffix: None,
+            epoch0: 42,
+            sent_at_ms: 0,
+            rejects0: 7,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        ip,
+        Lane {
+            order: VecDeque::new(),
+            active: Some(core),
+            stalled: false,
+        },
+    );
+
+    manager.advance_in_flight_updates(1);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Waiting {
+                epoch0: 42,
+                left_at_ms: 1,
+                ..
+            })
+        ),
+        "a moved connection epoch proves departure, so a simultaneous rejection cannot release the in-flight IP lane"
+    );
+}
+
+/// `core_update.rs:advance_in_flight_updates` must gate refusal on `UpdateTarget::Named`; dropping
+/// it reports a release update as refused and advances its still-in-flight IP lane.
+#[test]
+fn rejection_finishes_named_updates_but_leaves_release_updates_sent() {
+    let release_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 1, 4));
+    let named_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 1, 5));
+    let release_core = 10;
+    let named_core = 11;
+    let mut manager = manager();
+
+    for (core, ip, target) in [
+        (release_core, release_ip, UpdateTarget::Release),
+        (
+            named_core,
+            named_ip,
+            UpdateTarget::Named("MoonBot-F8".to_string()),
+        ),
+    ] {
+        let mut data = ready_core(ip);
+        data.conn_epoch = 50;
+        data.update_rejects = 4;
+        insert_core(&mut manager, core, data);
+        manager.core_updates.phases.insert(
+            core,
+            CoreUpdatePhase::Sent {
+                target,
+                from: Some(100),
+                from_suffix: None,
+                epoch0: 50,
+                sent_at_ms: 0,
+                rejects0: 3,
+            },
+        );
+        manager.core_updates.lanes.insert(
+            ip,
+            Lane {
+                order: VecDeque::new(),
+                active: Some(core),
+                stalled: false,
+            },
+        );
+    }
+
+    manager.advance_in_flight_updates(1);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(release_core),
+            Some(CoreUpdatePhase::Sent {
+                target: UpdateTarget::Release,
+                ..
+            })
+        ),
+        "a rejection line alone cannot release a sent release-update lane"
+    );
+    assert!(
+        matches!(
+            manager.core_update_phase(named_core),
+            Some(CoreUpdatePhase::Done(CoreUpdateOutcome::Failed(
+                UpdateFailure::Rejected
+            )))
+        ),
+        "the same new rejection must finish a named update as refused"
+    );
+}
+
+/// `store.rs:CoreData::apply` must bump `conn_epoch` only on `Ready -> not-Ready`; changing the
+/// edge guard to `true` counts reconnect backoff messages as departures and falsely completes an update.
+#[test]
+fn reconnect_backoff_counts_as_one_connection_departure() {
+    let mut data = CoreData::new();
+
+    data.apply(FeedMsg::Status(ConnStatus::Ready));
+    data.apply(FeedMsg::Status(ConnStatus::Stage("reconnecting".into())));
+    data.apply(FeedMsg::Status(ConnStatus::Connecting));
+
+    assert_eq!(
+        data.conn_epoch, 1,
+        "one Ready-to-down transition is one departure even when reconnect backoff reports twice"
+    );
+}
+
+/// A test build can carry the release's own number. When the fresh client sends no letter, a
+/// Named attempt that restarted onto that number is still installed.
+///
+/// Breaks when a missing letter is treated as a failed compare: every older core, which sends
+/// no letter, would read "version did not change" after a named install.
+#[test]
+fn a_named_build_on_the_same_number_is_installed() {
+    let named = UpdateTarget::Named("MoonBot-R2".to_string());
+    assert_eq!(
+        verified_outcome(&named, Some(771), 771, None, true),
+        CoreUpdateOutcome::Succeeded {
+            from: Some(771),
+            to: 771,
+            to_suffix: None,
+        }
+    );
+    assert_eq!(
+        verified_outcome(&named, Some(770), 771, None, true),
+        CoreUpdateOutcome::Succeeded {
+            from: Some(770),
+            to: 771,
+            to_suffix: None,
+        }
+    );
+}
+
+/// A same-number Named attempt with no proof the core process restarted (an ordinary network
+/// reconnect to the same process also reaches `Verifying`) stays `Unchanged`.
+///
+/// Breaks when the restart proof is ignored: a reconnect blip reads "installed".
+#[test]
+fn a_named_build_without_a_restart_proof_stays_unchanged() {
+    let named = UpdateTarget::Named("MoonBot-R2".to_string());
+    assert_eq!(
+        verified_outcome(&named, Some(771), 771, None, false),
+        CoreUpdateOutcome::Unchanged {
+            version: 771,
+            to_suffix: None,
+        }
+    );
+}
+
+/// A Release attempt keeps the number comparison: an equal number is `Unchanged`.
+///
+/// Breaks when the Named rule leaks onto Release: an already-current core would read "updated".
+#[test]
+fn a_release_on_the_same_number_stays_unchanged() {
+    let release = UpdateTarget::Release;
+    assert_eq!(
+        verified_outcome(&release, Some(771), 771, Some("R3"), true),
+        CoreUpdateOutcome::Unchanged {
+            version: 771,
+            to_suffix: Some("R3".to_string()),
+        }
+    );
+    assert_eq!(
+        verified_outcome(&release, Some(770), 771, None, true),
+        CoreUpdateOutcome::Succeeded {
+            from: Some(770),
+            to: 771,
+            to_suffix: None,
+        }
+    );
+    assert_eq!(
+        verified_outcome(&release, None, 771, None, true),
+        CoreUpdateOutcome::Succeeded {
+            from: None,
+            to: 771,
+            to_suffix: None,
+        }
+    );
+}
+
+/// `verified_outcome` installs a named build only when the restarted core reports that letter.
+///
+/// Breaks when the letter is ignored: `MoonBot-R3` would count as installed on a core that came
+/// back as `R2`, as a release (`Some("")`), or without having restarted.
+#[test]
+fn a_named_build_is_installed_only_when_the_restarted_core_reports_its_letter() {
+    let named = UpdateTarget::Named("MoonBot-R3".to_string());
+    assert_eq!(
+        verified_outcome(&named, Some(771), 771, Some("R3"), true),
+        CoreUpdateOutcome::Succeeded {
+            from: Some(771),
+            to: 771,
+            to_suffix: Some("R3".to_string()),
+        }
+    );
+    assert_eq!(
+        verified_outcome(&named, Some(771), 771, Some("r3"), true),
+        CoreUpdateOutcome::Succeeded {
+            from: Some(771),
+            to: 771,
+            to_suffix: Some("r3".to_string()),
+        }
+    );
+    assert_eq!(
+        verified_outcome(&named, Some(771), 771, Some("R2"), true),
+        CoreUpdateOutcome::Unchanged {
+            version: 771,
+            to_suffix: Some("R2".into()),
+        }
+    );
+    assert_eq!(
+        verified_outcome(&named, Some(771), 771, Some(""), true),
+        CoreUpdateOutcome::Unchanged {
+            version: 771,
+            to_suffix: Some(String::new()),
+        }
+    );
+    assert!(
+        !matches!(
+            verified_outcome(&named, Some(771), 771, Some("R3"), false),
+            CoreUpdateOutcome::Succeeded { .. }
+        ),
+        "the expected letter without a process restart is not an install"
+    );
+    assert_eq!(
+        verified_outcome(&named, Some(770), 771, Some("R2"), true),
+        CoreUpdateOutcome::Unchanged {
+            version: 771,
+            to_suffix: Some("R2".into()),
+        }
+    );
+}
+
+/// `core_update.rs` must not judge a named install from the pre-respawn letter.
+///
+/// Breaks when `Verifying` accepts `conn_epoch == epoch1`: the terminal would record `R2` from
+/// the process that was just replaced.
+#[test]
+fn verifying_reads_the_letter_only_from_the_fresh_connection() {
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 0, 1, 9));
+    let core = 19;
+    let epoch1 = 41;
+    let mut manager = manager();
+    let mut data = ready_core(ip);
+    data.conn_epoch = epoch1;
+    data.server_version = Some(771);
+    data.server_version_suffix = Some("R2".to_string());
+    data.report_traces_epoch = 1;
+    insert_core(&mut manager, core, data);
+    manager.core_updates.phases.insert(
+        core,
+        CoreUpdatePhase::Verifying {
+            target: UpdateTarget::Named("MoonBot-R3".to_string()),
+            from: Some(771),
+            from_suffix: Some("R2".to_string()),
+            epoch1,
+            sent_at_ms: 0,
+            left_at_ms: 1,
+            verify_at_ms: 1,
+        },
+    );
+    manager.core_updates.attempts.insert(
+        core,
+        AttemptMeta {
+            started_ms: 0,
+            core_name: "named".to_string(),
+            target: UpdateTarget::Named("MoonBot-R3".to_string()),
+            from: Some(771),
+            from_suffix: Some("R2".to_string()),
+            restarts0: 0,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        ip,
+        Lane {
+            order: VecDeque::new(),
+            active: Some(core),
+            stalled: false,
+        },
+    );
+
+    manager.advance_in_flight_updates(2);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Verifying { .. })
+        ),
+        "the pre-respawn R2 must not settle the attempt"
+    );
+
+    let data = manager
+        .store
+        .core_mut(core)
+        .expect("inserted core must remain in the retained store");
+    data.conn_epoch = epoch1 + 1;
+    data.server_version = Some(771);
+    data.server_version_suffix = Some("R3".to_string());
+    data.report_traces_epoch = 1;
+    manager.advance_in_flight_updates(3);
+
+    assert!(
+        matches!(
+            manager.core_update_phase(core),
+            Some(CoreUpdatePhase::Done(CoreUpdateOutcome::Succeeded {
+                from: Some(771),
+                to: 771,
+                to_suffix: Some(suffix),
+            })) if suffix == "R3"
+        ),
+        "the fresh connection's R3 is the install"
+    );
+    assert_eq!(
+        manager
+            .core_update_history()
+            .back()
+            .map(|row| row.from_suffix.clone()),
+        Some(Some("R2".to_string())),
+        "the history row keeps the letter captured before the install"
+    );
+}
+
+/// `cores_behind` compares build numbers. A letter must not split two cores on the same number.
+#[test]
+fn a_build_letter_does_not_put_a_core_behind() {
+    let mut manager = manager();
+    let mut named = ready_core(IpAddr::V4(Ipv4Addr::new(10, 1, 0, 1)));
+    named.server_version = Some(771);
+    named.server_version_suffix = Some("R3".to_string());
+    let mut release = ready_core(IpAddr::V4(Ipv4Addr::new(10, 1, 0, 2)));
+    release.server_version = Some(771);
+    release.server_version_suffix = Some(String::new());
+    insert_core(&mut manager, 1, named);
+    insert_core(&mut manager, 2, release);
+
+    assert!(manager.cores_behind().is_empty());
+    assert_eq!(manager.fleet_newest_version(), Some(771));
+}
+
+/// `core_updates.json` rows written before the letter fields still load, with those fields absent.
+#[test]
+fn an_old_core_update_record_deserializes_without_letter_fields() {
+    let raw = r#"{
+        "core": 7,
+        "core_name": "core-7",
+        "lane_addr": "10.0.0.7",
+        "from": 771,
+        "started_ms": 1,
+        "ended_ms": 2,
+        "target": "Release",
+        "outcome": {"Unchanged": {"version": 771}}
+    }"#;
+    let row: CoreUpdateRecord = serde_json::from_str(raw).expect("old row must parse");
+    assert_eq!(row.from, Some(771));
+    assert_eq!(row.from_suffix, None);
+    assert_eq!(
+        row.outcome,
+        CoreUpdateOutcome::Unchanged {
+            version: 771,
+            to_suffix: None,
+        }
+    );
+
+    let succeeded: CoreUpdateOutcome =
+        serde_json::from_str(r#"{"Succeeded":{"from":770,"to":771}}"#).expect("old outcome");
+    assert_eq!(
+        succeeded,
+        CoreUpdateOutcome::Succeeded {
+            from: Some(770),
+            to: 771,
+            to_suffix: None,
+        }
+    );
+}
+
+/// Put `core` on `ip` as the failed `active` of a stalled lane, with `sibling` held behind it --
+/// the state a `NeverDropped` failure leaves -- and give `core` a live session to enqueue through.
+fn stalled_by(manager: &mut SessionManager, core: CoreId, sibling: CoreId, ip: IpAddr) {
+    let (_tx, handle) = crate::feed::trade_sound_test_feed();
+    manager.sessions.push(crate::session::CoreSession {
+        id: core,
+        name: format!("core-{core}"),
+        group: String::new(),
+        conn_sig: 0,
+        handle,
+    });
+    insert_core(manager, core, ready_core(ip));
+    insert_core(manager, sibling, ready_core(ip));
+    manager.core_updates.phases.insert(
+        core,
+        CoreUpdatePhase::Done(CoreUpdateOutcome::Failed(UpdateFailure::NeverDropped)),
+    );
+    manager.core_updates.phases.insert(
+        sibling,
+        CoreUpdatePhase::Queued {
+            lane: ip,
+            held: true,
+            not_ready_since: None,
+        },
+    );
+    manager.core_updates.lanes.insert(
+        ip,
+        Lane {
+            order: VecDeque::from([sibling]),
+            active: Some(core),
+            stalled: true,
+        },
+    );
+}
+
+/// `core_update.rs:enqueue_core_update` must release the lane its own failed core stalled when
+/// that core is pressed again. Restoring the old `return false` drops the press without a word and
+/// leaves the lane held until the terminal restarts -- the corrected build name never goes out.
+#[test]
+fn a_fresh_press_on_the_core_that_stalled_its_lane_releases_it() {
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 0, 9, 1));
+    let (core, sibling) = (21, 22);
+    let mut manager = manager();
+    stalled_by(&mut manager, core, sibling, ip);
+
+    let target = UpdateTarget::Named("MoonBot-L4".to_string());
+    assert!(manager.enqueue_core_update(core, target.clone(), 10));
+
+    let lane = &manager.core_updates.lanes[&ip];
+    assert!(!lane.stalled, "the press must release the stall");
+    assert_eq!(lane.active, None);
+    assert_eq!(lane.order, VecDeque::from([sibling, core]));
+    assert!(matches!(
+        manager.core_update_phase(core),
+        Some(CoreUpdatePhase::Queued { held: false, .. })
+    ));
+    assert!(
+        matches!(
+            manager.core_update_phase(sibling),
+            Some(CoreUpdatePhase::Queued { held: false, .. })
+        ),
+        "the sibling held behind the stall must be freed with it"
+    );
+    assert_eq!(manager.last_update_target(core), Some(target));
+}
+
+/// The release must wait for eligibility: a stalled core that is not `Ready` any more is refused
+/// and its stall stays. Clearing before the `eligible` check would free the sibling behind an
+/// attempt that was never proven finished, and still send nothing for the pressed core.
+#[test]
+fn a_press_on_an_ineligible_stalled_core_keeps_the_stall() {
+    let ip = IpAddr::V4(Ipv4Addr::new(10, 0, 9, 2));
+    let (core, sibling) = (23, 24);
+    let mut manager = manager();
+    stalled_by(&mut manager, core, sibling, ip);
+    manager.store.core_mut(core).unwrap().status = ConnStatus::Connecting;
+
+    assert!(!manager.enqueue_core_update(core, UpdateTarget::Release, 10));
+
+    let lane = &manager.core_updates.lanes[&ip];
+    assert!(lane.stalled);
+    assert_eq!(lane.active, Some(core));
+}
+
+/// A lane is keyed by the address pinned at enqueue, so a core that failed and came back on
+/// another address must still release its old lane. Looking the stall up under the CURRENT
+/// address misses it: the sibling stays held forever and the core loses its retry button.
+#[test]
+fn a_press_after_the_core_moved_address_releases_its_old_lane() {
+    let old_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 9, 3));
+    let new_ip = IpAddr::V4(Ipv4Addr::new(10, 0, 9, 4));
+    let (core, sibling) = (25, 26);
+    let mut manager = manager();
+    stalled_by(&mut manager, core, sibling, old_ip);
+    manager.store.core_mut(core).unwrap().endpoint = Some(CoreEndpoint {
+        address: new_ip,
+        port: 8_888,
+    });
+
+    assert!(manager.enqueue_core_update(core, UpdateTarget::Release, 10));
+
+    let old_lane = &manager.core_updates.lanes[&old_ip];
+    assert!(
+        !old_lane.stalled,
+        "the stall on the old address must be released"
+    );
+    assert!(matches!(
+        manager.core_update_phase(sibling),
+        Some(CoreUpdatePhase::Queued { held: false, .. })
+    ));
+    assert_eq!(
+        manager.core_updates.lanes[&new_ip].order,
+        VecDeque::from([core])
+    );
+}

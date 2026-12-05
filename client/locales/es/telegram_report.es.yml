@@ -1,0 +1,125 @@
+_version: 1
+telegram.report_title: "Informe"
+telegram.report_exchange_menu: "Exchange"
+telegram.report_exchange_total: "Total del exchange"
+telegram.report_exchange_summary: "%{cores} núcleos · %{active} con operaciones · winrate %{winrate}% · orden media %{average}"
+telegram.report_by_groups: "Por grupos"
+telegram.report_best_cores: "Mejores núcleos"
+telegram.report_worst_cores: "Peores núcleos"
+telegram.report_hidden_prefix: "prefijo compartido oculto: %{prefix}"
+telegram.report_exchange_all: "Todos los núcleos · %{active} con operaciones"
+telegram.report_other_exchange: "Otro exchange"
+telegram.report_back_exchange: "Volver al exchange"
+telegram.report_page_short: "Pág."
+telegram.report_rank_footer: "de peor a mejor · sin operaciones no se muestran"
+telegram.report_average_col: "Media %"
+telegram.report_volume_col: "Volumen"
+telegram.report_native_col: "En moneda"
+
+telegram.help_hour: "Esta hora"
+
+telegram.help_daily: "Resultados diarios de este mes"
+
+telegram.help_intro: "Elige un período en el menú inferior. Pulsa de nuevo para actualizar el informe. Elige un exchange para ver su resumen."
+
+telegram.help_commands: "Comandos y fechas propias"
+
+telegram.help_limits: "Fechas inclusive, máximo 366 días. Zona horaria: %{zone}. Mantén el terminal abierto."
+
+telegram.help_limits_station: "Fechas inclusive, máximo 366 días. Zona horaria: %{zone}. Los informes se actualizan las 24 horas."
+
+telegram.help_custom: "Período propio / por día"
+
+telegram.help_mini: "Los informes del chat no necesitan Mini App. /miniapp lo abre si está habilitado en los ajustes del terminal."
+
+telegram.help_mini_station: "Los informes del chat no necesitan Mini App. /miniapp lo abre si está habilitado en la estación."
+
+telegram.help_status_station: "Estado de la estación; un botón de actualización cuando hay una versión nueva"
+telegram.report_total: "Total"
+
+telegram.report_calculation_extra: "El total incluye todo el grupo y período, también otras páginas. La orden media usa operaciones con datos adecuados; las exclusiones figuran en los detalles."
+
+telegram.button_home: "Resumen"
+
+telegram.report_navigation_hint: "Elige el período en el menú inferior. Pulsa de nuevo para actualizar. Los botones del informe cambian la vista o abren un exchange."
+
+telegram.report_all_cores: "Todos los núcleos"
+
+telegram.report_calculation: "Cómo se calcula"
+
+telegram.report_exchanges: "Exchanges"
+
+telegram.report_exchanges_back: "Atrás"
+
+telegram.report_scope_unavailable: "Exchange no disponible"
+
+telegram.report_average_coverage: "%{counted} incluidas; %{excluded} excluidas"
+
+telegram.report_delivery_failed: "No se pudo mostrar el informe. Reinténtalo; si persiste, comprueba la conexión del terminal y actualiza Telegram."
+telegram.report_delivery_failed_station: "No se pudo mostrar el informe. Reinténtalo; si persiste, actualiza Telegram."
+
+telegram.button_today: "Hoy"
+
+telegram.button_yesterday: "Ayer"
+
+telegram.button_month: "Este mes"
+
+telegram.button_lastmonth: "Mes pasado"
+
+telegram.button_daily: "Por día"
+
+telegram.report_days: "Días"
+
+telegram.report_cores: "Núcleos"
+telegram.report_groups: "Grupos"
+telegram.report_groups_missing: "Los grupos aún no han llegado a la estación; el terminal los enviará automáticamente."
+telegram.report_view_switch: "Vista: %{view}"
+
+telegram.report_profit: "Resultado"
+
+telegram.report_trades: "Operaciones"
+
+telegram.report_date: "Fecha"
+
+telegram.report_details: "Divisas y orden media"
+
+telegram.report_average: "Orden media"
+
+telegram.report_page: "Página"
+
+telegram.report_prev: "Anterior"
+
+telegram.report_next: "Siguiente"
+
+telegram.report_unvalued: "Sin valoración"
+telegram.report_quote_unknown: "divisa desconocida"
+
+telegram.report_empty: "No hay operaciones cerradas en este período"
+
+telegram.report_scope: "Grupo seleccionado del historial · operaciones reales cerradas · tipos al operar. Historial local; los bots desconectados no se actualizan."
+telegram.report_scope_station: "Grupo seleccionado del historial de la estación · operaciones reales cerradas · tipos al operar. La estación copia el historial de los núcleos las 24 horas; los bots desconectados no se actualizan."
+
+telegram.report_missing_rates: "Si algunas operaciones no tienen cotización en USDT, el total se divide en líneas: «Total USDT» con las divisas valoradas por completo y una línea por cada divisa restante en esa divisa, como «Total RUB». Las cantidades en divisas distintas nunca se suman; las operaciones en divisa desconocida solo se cuentan."
+
+telegram.report_busy: "El informe anterior aún se está calculando. Inténtalo de nuevo en breve."
+
+telegram.report_failed: "No se pudo leer el historial. Reinténtalo; un error de lectura no significa resultado cero."
+
+telegram.report_help: "Elige un período. Cada informe permite cambiar bot/día. Pulsa de nuevo un período para actualizar.\n\n/hour — esta hora\n/today — hoy\n/daily — resultados diarios del mes\n/report 2026-09-01 2026-09-10 — período personalizado\n/daily 2026-09-01 2026-09-10 — resultados diarios personalizados\nFechas inclusive, máximo 366 días; zona del reloj del terminal. El terminal debe estar abierto."
+
+telegram.report_help_station: "Elige un período. Cada informe permite cambiar bot/día. Pulsa de nuevo un período para actualizar.\n\n/hour — esta hora\n/today — hoy\n/daily — resultados diarios del mes\n/report 2026-09-01 2026-09-10 — período personalizado\n/daily 2026-09-01 2026-09-10 — resultados diarios personalizados\n/status — estado de la estación\nFechas inclusive, máximo 366 días; zona de los ajustes de la estación. Los informes se actualizan las 24 horas."
+
+telegram.notify_manual: "Manual"
+
+telegram.notify_unvalued: "Sin valoración"
+
+telegram.notify_unchecked: "Umbrales sin comprobar: sin valor en dólares"
+telegram.notify_core_named: "Name: %{name}"
+
+telegram.notify_opened: "Operación abierta"
+telegram.notify_emulator: "emulador"
+telegram.notify_events_more: "…y %{n} más"
+
+telegram.notify_down: "sin conexión desde"
+
+telegram.notify_back: "conexión restablecida"

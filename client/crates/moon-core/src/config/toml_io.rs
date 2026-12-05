@@ -1,0 +1,310 @@
+//! Shared config I/O. Missing files accept defaults; unread originals remain protected for this
+//! process, including saves through an older in-memory copy after a temporary read failure.
+
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+use anyhow::Context;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+/// Paths whose fallback values cannot safely replace their unread original during this process.
+static PROTECTED_FILES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Keep an unread or unparsed config intact until restart, including deferred and cloned saves.
+/// Callers use the same paths authority as their writer and log the specific load failure.
+pub fn preserve_unreadable_config(path: &Path) {
+    PROTECTED_FILES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(path.to_path_buf());
+}
+
+/// Read a config without confusing absence with unreadability; a failed read seals write-back.
+pub fn read_config_text(path: &Path, label: &str) -> std::io::Result<Option<String>> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => {
+            preserve_unreadable_config(path);
+            log::error!("{label}: read failed ({error}); preserving the original until restart");
+            Err(error)
+        }
+    }
+}
+
+/// Config-load outcome used by the caller to decide whether writing back is safe.
+///
+/// The four outcomes are NOT interchangeable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigLoad {
+    /// The file was read and parsed; in-memory state reflects its contents.
+    Present,
+    /// The file is absent on first launch; defaults can be saved safely.
+    Absent,
+    /// The file exists but does not parse, and `on_corrupt` moved it to `.bak` successfully.
+    /// The original bytes are preserved, so defaults can fill the now-absent path.
+    ///
+    /// Failed quarantine yields [`ConfigLoad::Unreadable`]: the user's file remains in place and
+    /// permitting a write would destroy it.
+    Corrupt,
+    /// The file may exist and contain valid data but be unreadable because of permissions, a
+    /// sharing violation, or an unhydrated cloud placeholder.
+    ///
+    /// Returned defaults may be used in memory but must not be saved: a temporary read failure must
+    /// not overwrite a valid config.
+    Unreadable,
+}
+
+impl ConfigLoad {
+    /// Return whether this file may be overwritten.
+    ///
+    /// Deliberately uses an EXHAUSTIVE `match` rather than comparing with one "bad" variant. A
+    /// check such as `== Unreadable` is open by default: a fifth variant added later for an
+    /// interrupted read, decryption failure, or cloud-placeholder hydration timeout would silently
+    /// become writable, precisely the failure this design prevents. A new variant cannot compile
+    /// here until its author assigns it to one side.
+    pub fn permits_overwrite(self) -> bool {
+        match self {
+            // The file was read, is absent, or was moved to `.bak`; original bytes are either
+            // absent from the destination or preserved.
+            ConfigLoad::Present | ConfigLoad::Absent | ConfigLoad::Corrupt => true,
+            // The user's file remains in place and was not read, so writing is forbidden.
+            ConfigLoad::Unreadable => false,
+        }
+    }
+}
+
+/// Read TOML into `T` and report HOW it was read.
+///
+/// A missing file yields defaults for first launch. A corrupt file is logged, passed to
+/// `on_corrupt(path)` for quarantine such as a move to `.bak`, and replaced with defaults. An
+/// unreadable file yields defaults plus [`ConfigLoad::Unreadable`] so the caller cannot overwrite
+/// the live config; see [`ConfigLoad`].
+pub fn load_or_default_status<T: Default + DeserializeOwned>(
+    path: &Path,
+    label: &str,
+    on_corrupt: impl FnOnce(&Path) -> bool,
+) -> (T, ConfigLoad) {
+    let text = match read_config_text(path, label) {
+        Ok(Some(text)) => text,
+        Ok(None) => {
+            return (defaults_for_absent_file(label), ConfigLoad::Absent);
+        }
+        // This is NOT file absence: the distinction prevents the caller from turning a temporary
+        // read failure into a permanent overwrite during write-back.
+        Err(_) => {
+            return (defaults_for_absent_file(label), ConfigLoad::Unreadable);
+        }
+    };
+    match toml::from_str(&text) {
+        Ok(v) => (v, ConfigLoad::Present),
+        Err(e) => {
+            log::warn!("{label} повреждён ({e}); беру дефолт");
+            // Failed quarantine does NOT permit writing: the user's file remains in place and
+            // saving defaults would destroy it.
+            let status = if on_corrupt(path) {
+                ConfigLoad::Corrupt
+            } else {
+                preserve_unreadable_config(path);
+                log::error!("{label}: карантин не удался — запись файла запрещена");
+                ConfigLoad::Unreadable
+            };
+            (defaults_for_absent_file(label), status)
+        }
+    }
+}
+
+/// Load a config whose callers need fallback values but cannot carry a load status in the model.
+/// Write-back remains protected unless the corruption handler actually removes the original.
+pub fn load_or_default<T: Default + DeserializeOwned>(
+    path: &Path,
+    label: &str,
+    on_corrupt: impl FnOnce(&Path),
+) -> T {
+    load_or_default_status(path, label, |p| {
+        on_corrupt(p);
+        p.try_exists().is_ok_and(|exists| !exists)
+    })
+    .0
+}
+
+/// Build defaults for an absent or unreadable file by deserializing EMPTY TOML rather than calling
+/// `T::default()`.
+///
+/// These paths are not interchangeable. A field with `#[serde(default = "...")]` receives that
+/// value only during DESERIALIZATION, while derived `Default` returns `0`, `false`, or `""`.
+/// Calling `T::default()` for an absent file would, for example, produce `ui_scale = 0.0` instead
+/// of `1.0` and collapse every UI hit target to zero size.
+///
+/// Parsing an empty document follows the same defaulting path as an incomplete existing file.
+/// `T::default()` remains a fallback for a type that cannot be built from empty TOML.
+fn defaults_for_absent_file<T: Default + DeserializeOwned>(label: &str) -> T {
+    toml::from_str("").unwrap_or_else(|e| {
+        log::warn!("{label}: пустой документ не разбирается ({e}); беру Default");
+        T::default()
+    })
+}
+
+/// Writes a value as human-readable TOML.
+pub fn save<T: Serialize>(path: &Path, value: &T, label: &str) -> anyhow::Result<()> {
+    write_atomic(path, toml::to_string_pretty(value)?.as_bytes(), label)?;
+    Ok(())
+}
+
+/// Writes a file through a temporary sibling plus rename. A direct `fs::write` can leave a
+/// truncated config if the process or power fails during the write. Compare actual bytes before
+/// skipping: length and mtime cannot detect foreign rewrites on coarse-timestamp filesystems.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8], label: &str) -> anyhow::Result<()> {
+    if std::fs::read(path).is_ok_and(|on_disk| on_disk == bytes) {
+        return Ok(());
+    }
+    write_atomic_raw(path, bytes, label)
+}
+
+/// What this process last wrote to a path: content hash and length of the memo key, plus the
+/// file's length and mtime right after the write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Memo {
+    pub(crate) hash: u64,
+    pub(crate) key_len: usize,
+    pub(crate) file_len: u64,
+    pub(crate) mtime: Option<std::time::SystemTime>,
+}
+
+/// Process-wide record for encrypted files whose fresh nonces prevent direct byte comparison.
+static WRITE_MEMO: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<PathBuf, Memo>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Hash an encrypted file's plaintext memo key without retaining its secrets.
+fn content_hash(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+/// Read an encrypted file's stamp outside the process memo lock.
+fn file_stamp(path: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
+    std::fs::metadata(path)
+        .ok()
+        .map(|m| (m.len(), m.modified().ok()))
+}
+
+/// An encrypted write may be skipped when its plaintext key and the stored file stamp match.
+/// Plain files instead compare their bytes, since a matching stamp cannot prove equal contents.
+pub(crate) fn memo_hit(
+    memo: Option<&Memo>,
+    hash: u64,
+    key_len: usize,
+    on_disk: Option<(u64, Option<std::time::SystemTime>)>,
+) -> bool {
+    let (Some(memo), Some((len, mtime))) = (memo, on_disk) else {
+        return false;
+    };
+    memo.hash == hash
+        && memo.key_len == key_len
+        && memo.file_len == len
+        && memo.mtime.is_some()
+        && memo.mtime == mtime
+}
+
+/// [`write_atomic`] with the memo keyed on `memo_key` rather than the written bytes — for a file
+/// whose bytes differ on every save (servers.enc is re-encrypted with a fresh nonce). `may_skip`
+/// false forces the write while still refreshing the memo.
+pub(crate) fn write_atomic_memo(
+    path: &Path,
+    memo_key: &[u8],
+    bytes: &[u8],
+    may_skip: bool,
+    label: &str,
+) -> anyhow::Result<()> {
+    write_atomic_memo_with(path, memo_key, bytes, may_skip, label, write_atomic_raw)
+}
+
+/// Check and update the memo around a writer without holding its global lock during disk I/O.
+fn write_atomic_memo_with(
+    path: &Path,
+    memo_key: &[u8],
+    bytes: &[u8],
+    may_skip: bool,
+    label: &str,
+    write: impl FnOnce(&Path, &[u8], &str) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let hash = content_hash(memo_key);
+    let stamp = file_stamp(path);
+    let mut memo = WRITE_MEMO
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if may_skip && memo_hit(memo.get(path), hash, memo_key.len(), stamp) {
+        return Ok(());
+    }
+    memo.remove(path);
+    drop(memo);
+    write(path, bytes, label)?;
+    if let Some((file_len, mtime)) = file_stamp(path) {
+        WRITE_MEMO
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                path.to_path_buf(),
+                Memo {
+                    hash,
+                    key_len: memo_key.len(),
+                    file_len,
+                    mtime,
+                },
+            );
+    }
+    Ok(())
+}
+
+/// Atomically replace a file, propagating errors so the caller retries a failed save.
+fn write_atomic_raw(path: &Path, bytes: &[u8], label: &str) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        !PROTECTED_FILES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(path),
+        "{label}: preserving a config that could not be loaded; repair it and restart before saving"
+    );
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).with_context(|| format!("создание папки для {label}"))?;
+    }
+    let tmp = atomic_tmp_path(path);
+    let write_result = (|| -> anyhow::Result<()> {
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .open(&tmp)
+            .with_context(|| format!("создание временного {label}"))?;
+        file.write_all(bytes)
+            .with_context(|| format!("запись временного {label}"))?;
+        file.sync_all()
+            .with_context(|| format!("flush временного {label}"))?;
+        drop(file);
+        std::fs::rename(&tmp, path).with_context(|| format!("замена {label}"))?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    write_result
+}
+
+fn atomic_tmp_path(path: &Path) -> PathBuf {
+    let pid = std::process::id();
+    let mut ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map_or_else(|| "tmp".to_string(), |e| format!("{e}.tmp"));
+    ext.push('.');
+    ext.push_str(&pid.to_string());
+    path.with_extension(ext)
+}
+
+#[cfg(test)]
+/// Defaulting contract for config files absent from disk.
+mod tests;

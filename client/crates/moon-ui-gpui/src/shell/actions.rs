@@ -1,0 +1,676 @@
+//! Drains backend requests for inline order-size and fixed-sell editing, presents Engine-action
+//! results, and routes group-window root hotkeys. Extracted from `shell/mod.rs` without changing
+//! behavior.
+
+use gpui::*;
+
+use super::Shell;
+use crate::controls;
+
+/// Select a newly rendered preset editor through the same registered action as Ctrl+A.
+///
+/// Call from the frame mounting the editor: its dispatch tree is ready when the defer runs.
+/// The input's selection methods are private to MoonUI. Target its own focus handle and skip
+/// selection if focus has moved elsewhere, so another field can never receive this action.
+pub(super) fn select_preset_editor_after_render(
+    input: &Entity<moon_ui::MoonInputState>,
+    window: &Window,
+    cx: &mut App,
+) {
+    let focus = input.read(cx).focus_handle(cx);
+    let action = match cx.build_action("input::SelectAll", None) {
+        Ok(action) => action,
+        Err(error) => {
+            static LOG_ONCE: std::sync::Once = std::sync::Once::new();
+            LOG_ONCE.call_once(|| log::warn!("preset select-all action unavailable: {error}"));
+            return;
+        }
+    };
+    window.defer(cx, move |window, cx| {
+        if focus.is_focused(window) {
+            focus.dispatch_action(action.as_ref(), window, cx);
+        }
+    });
+}
+
+/// Take an inline-edit request only when it belongs to the observing Shell's group.
+fn take_group_edit(
+    request: &mut Option<(String, usize)>,
+    shell_group: &str,
+) -> Option<(String, usize)> {
+    request
+        .as_ref()
+        .is_some_and(|(request_group, _)| request_group == shell_group)
+        .then(|| request.take())
+        .flatten()
+}
+
+/// Prefer a hovered chart target only when it belongs to the hotkey receiver's window group.
+fn select_hotkey_target(
+    hovered: Option<(moon_core::session::CoreId, String)>,
+    hovered_belongs_to_group: bool,
+    main: Option<(moon_core::session::CoreId, String)>,
+) -> Option<(moon_core::session::CoreId, String)> {
+    hovered.filter(|_| hovered_belongs_to_group).or(main)
+}
+
+impl Shell {
+    /// Open, focus, and select this group's F1-F6 number without consuming another group's request.
+    pub(super) fn drain_order_size_edit_request(&mut self, cx: &mut Context<Self>) {
+        let group = self.group.clone();
+        let edit_req = self.backend.update(cx, |b, _| {
+            take_group_edit(&mut b.order_size_edit_req, &group)
+        });
+        let Some((group, ix)) = edit_req.filter(|(_, i)| *i < 6) else {
+            return;
+        };
+        // Seed from the SAME resolution the write (`set_order_size_value`) will target, not the
+        // group-local getter: showing the group's number while editing overwrites the core's would
+        // let the user "confirm" a value that was never on screen (goal A2 FIX-1).
+        let cur = self.backend.read(cx).write_aligned_order_sizes(&group).0[ix];
+        self.size_edit = Some((group, ix));
+        let input = self.size_input.clone();
+        self.pending_preset_selection = Some(input.clone());
+        let value = controls::fmt_adaptive(cur);
+        let handle = self.window_handle;
+        cx.defer(move |app| {
+            let _ = handle.update(app, move |_, window, app| {
+                input.update(app, |st, cx| {
+                    st.set_value(value, window, cx);
+                    st.focus(window, cx);
+                });
+            });
+        });
+    }
+
+    /// Open the assign menu for one quick-select slot, closing any other.
+    pub(crate) fn open_strat_slot_menu(&mut self, core: moon_core::session::CoreId, slot: usize) {
+        self.strat_slot_menu = Some((core, slot));
+    }
+
+    /// Close the assign menu, whichever slot owns it.
+    pub(crate) fn close_strat_slot_menu(&mut self) {
+        self.strat_slot_menu = None;
+    }
+
+    /// Open or close the quick-select settings popup.
+    ///
+    /// The popup reads the group's active trade core as it renders, so there is nothing to capture
+    /// here; closing it also drops any slot context menu left open over a button.
+    pub(crate) fn set_strat_slots_open(&mut self, open: bool) {
+        self.strat_slots_open = open;
+        self.strat_slot_menu = None;
+    }
+
+    /// Drain Engine-action results such as leverage, hedge, cancel-all, and transfers into toasts.
+    ///
+    /// The queue is shared in `CoreStore`, so only the active window's Shell drains it; otherwise
+    /// every group window observing the same Backend would show the same toast. While no window is
+    /// active, results accumulate up to the `CoreData` cap and appear after activation and notify.
+    pub(super) fn drain_engine_action_toasts(&mut self, cx: &mut Context<Self>) {
+        if !self.window_active {
+            return;
+        }
+        let toasts: Vec<_> = self.backend.update(cx, |b, _| {
+            b.session
+                .take_engine_action_toasts()
+                .into_iter()
+                .map(|(core, r)| {
+                    let brand = toast_core_brand(&b.session, &core);
+                    (core, r, brand)
+                })
+                .collect()
+        });
+        if toasts.is_empty() {
+            return;
+        }
+        let handle = self.window_handle;
+        cx.defer(move |app| {
+            let _ = handle.update(app, move |_, window, app| {
+                use moon_ui::MoonWindowExt as _;
+                for (core, r, brand) in toasts {
+                    let action = engine_action_label(&r.kind, brand);
+                    let note = if r.success {
+                        moon_ui::MoonNotification::success(action)
+                            .title(rust_i18n::t!("shell.engine_toast.ok", core = core).to_string())
+                    } else {
+                        let err = engine_error_text(&r.error_msg, r.error_code);
+                        moon_ui::MoonNotification::error(format!("{action}: {err}"))
+                            .title(
+                                rust_i18n::t!("shell.engine_toast.fail", core = core).to_string(),
+                            )
+                            .autohide(false)
+                    };
+                    window.push_notification(note, app);
+                }
+            });
+        });
+    }
+
+    /// Drain coin-menu strategy-edit outcomes into toasts.
+    ///
+    /// The ownership split across this feature is deliberate, so nobody adds a second pump for
+    /// the same signal: the params panel reads `CoreData` directly and renders in place (no
+    /// toast); the Analytics window owns its own banner and toast, because `push_notification`
+    /// targets the ACTIVE window and Analytics is a separate one; THIS drain is the only toast
+    /// pump for edit outcomes in the shell's main window.
+    ///
+    /// Guarded the same way as [`Self::drain_engine_action_toasts`] and for the same reason: the
+    /// queue lives on the shared `Backend`, so every group window observing it would otherwise
+    /// show the same toast.
+    pub(super) fn drain_strategy_edit_toasts(&mut self, cx: &mut Context<Self>) {
+        if !self.window_active {
+            return;
+        }
+        let toasts = self
+            .backend
+            .update(cx, |b, _| b.take_strategy_edit_toasts());
+        if toasts.is_empty() {
+            return;
+        }
+        let handle = self.window_handle;
+        cx.defer(move |app| {
+            let _ = handle.update(app, move |_, window, app| {
+                use moon_ui::MoonWindowExt as _;
+                for toast in toasts {
+                    window.push_notification(strategy_edit_toast_notification(toast), app);
+                }
+            });
+        });
+    }
+
+    /// Names each sound that was asked for and could not be found — the default played instead.
+    ///
+    /// The player records the miss (`media::sound::missing`), once per name per session; this is
+    /// the only pump that shows it, guarded like the two drains above so one miss is one toast,
+    /// not one per group window. The toast uses the standard auto-hide: the same miss is already
+    /// in the log, and the sound lists mark the name, so a card that stays until dismissed only
+    /// stacks over the chart.
+    pub(super) fn drain_missing_sound_toasts(&mut self, cx: &mut Context<Self>) {
+        if !self.window_active {
+            return;
+        }
+        let notices = crate::media::sound::take_missing_notices();
+        if notices.is_empty() {
+            return;
+        }
+        let handle = self.window_handle;
+        cx.defer(move |app| {
+            let _ = handle.update(app, move |_, window, app| {
+                use moon_ui::MoonWindowExt as _;
+                let folder = moon_core::config::paths::sounds_dir().display().to_string();
+                let fallback = crate::media::sound::DEFAULT_SOUND;
+                for notice in notices {
+                    log::warn!("sound not found, default plays: {notice:?}");
+                    let note = missing_sound_notification(notice, &folder, fallback);
+                    window.push_notification(note, app);
+                }
+            });
+        });
+    }
+
+    /// Open, focus, and select the number after a fixed-sell S button is double-clicked.
+    /// Seeds it with the group's current preset percentage, mirroring the order-size editor.
+    pub(super) fn drain_sell_edit_request(&mut self, cx: &mut Context<Self>) {
+        let group = self.group.clone();
+        let edit_req = self
+            .backend
+            .update(cx, |b, _| take_group_edit(&mut b.sell_edit_req, &group));
+        let Some((group, ix)) = edit_req.filter(|(_, i)| *i < 6) else {
+            return;
+        };
+        // Seed from the SAME resolution the write (`edit_group_exit`) will target, not the
+        // group-local getter: showing the group's percentage while editing overwrites the core's
+        // would let the user "confirm" a value that was never on screen (goal A2 FIX-2).
+        let cur = self
+            .backend
+            .read(cx)
+            .write_aligned_group_exit(&group)
+            .fixed_sell_pcts[ix];
+        self.sell_edit = Some((group, ix));
+        let input = self.sell_input.clone();
+        self.pending_preset_selection = Some(input.clone());
+        let value = controls::fmt_adaptive(cur);
+        let handle = self.window_handle;
+        cx.defer(move |app| {
+            let _ = handle.update(app, move |_, window, app| {
+                input.update(app, |st, cx| {
+                    st.set_value(value, window, cx);
+                    st.focus(window, cx);
+                });
+            });
+        });
+    }
+
+    /// Route a group-window root hotkey through the shared [`crate::hotkeys`] resolver.
+    ///
+    /// Actions delegated to [`crate::hotkeys::apply`] target the group's fullscreen Main-chart
+    /// market and active trading core. NewLong and NewShort are exceptions routed through the
+    /// globally hovered chart. Scaling uses the group's revision mechanism rather than `apply`.
+    /// Stop propagation only when the resolved action reports that it was handled.
+    ///
+    /// Args:
+    ///     ev: Key-down event to resolve against built-in and configured shortcuts.
+    ///     window: The window the key arrived at. The chart shot needs it to reach the OS window
+    ///         behind the chart and to report what it managed to copy.
+    ///     cx: Shell context used to route the resolved action.
+    ///
+    /// Returns:
+    ///     Nothing; handled actions stop event propagation.
+    pub(super) fn on_hotkey(
+        &mut self,
+        ev: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Before the bindings are even consulted: Escape leaves the Sells-to-zone mode, whatever
+        // modifier the drawing hand still holds down.
+        if crate::hotkeys::escape_leaves_sells_zone(ev, &self.backend, cx) {
+            cx.stop_propagation();
+            return;
+        }
+        // Read before the backend borrow, and handed to the resolver rather than acted on here:
+        // withholding the bindings a focused field consumes is the resolver's rule, exactly as it
+        // is for Caps Lock and lone modifiers below.
+        let typing = window.is_text_input_active();
+        let action = {
+            let b = self.backend.read(cx);
+            let hk = &b.preview.as_ref().unwrap_or(&b.config).hotkeys;
+            crate::hotkeys::resolve(ev, hk, typing)
+        };
+        let Some(action) = action else {
+            return;
+        };
+        // Action-owned policies run before this window's routing: auto-repeat suppression, and the
+        // cursor-addressed target that makes Split act on the order under the pointer.
+        if crate::hotkeys::pre_dispatch(action, ev.is_held, &self.backend, cx) {
+            cx.stop_propagation();
+            return;
+        }
+        if self.dispatch_hotkey(
+            action,
+            crate::hotkeys::HotkeyPress::key(&ev.keystroke, ev.is_held),
+            window,
+            cx,
+        ) {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Route a hotkey bound to Caps Lock or to a lone modifier, which arrive as a modifier change.
+    ///
+    /// Kept apart from [`Self::on_hotkey`] only where the two genuinely differ: there is no
+    /// auto-repeat to suppress and no keystroke to hand the Sells-to-zone escape, so this resolves
+    /// the press and hands it to the same routing every other binding goes through.
+    pub(super) fn on_modifier_hotkey(
+        &mut self,
+        ev: &ModifiersChangedEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let typing = window.is_text_input_active();
+        let action = {
+            let b = self.backend.read(cx);
+            let hk = &b.preview.as_ref().unwrap_or(&b.config).hotkeys;
+            crate::hotkeys::resolve_modifiers(&mut self.modifier_watch, ev, hk, typing)
+        };
+        let Some(action) = action else {
+            return;
+        };
+        if crate::hotkeys::pre_dispatch(action, false, &self.backend, cx) {
+            cx.stop_propagation();
+            return;
+        }
+        if self.dispatch_hotkey(action, crate::hotkeys::HotkeyPress::POINTER, window, cx) {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Execute one resolved action against this group window.
+    ///
+    /// Args:
+    ///     action: The action a binding resolved to, whichever event carried it.
+    ///     press: The key that produced the dispatch, or `HotkeyPress::POINTER` for a modifier
+    ///         change or a mouse-gesture click, which have no keystroke.
+    ///     window: The window the binding arrived at.
+    ///     cx: Shell context used to route the action.
+    ///
+    /// Returns:
+    ///     Whether the action was handled here, which is what decides propagation.
+    pub(crate) fn dispatch_hotkey(
+        &mut self,
+        action: crate::hotkeys::HotkeyAction,
+        press: crate::hotkeys::HotkeyPress,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        use crate::hotkeys::HotkeyAction;
+        let group = self.group.clone();
+
+        match action {
+            HotkeyAction::SuperZoomIn | HotkeyAction::SuperZoomOut => {
+                self.backend.update(cx, |b, bcx| {
+                    b.super_zoom_group = Some(group.clone());
+                    b.super_zoom_in = matches!(action, HotkeyAction::SuperZoomIn);
+                    b.super_zoom_rev = b.super_zoom_rev.wrapping_add(1);
+                    bcx.notify();
+                });
+                true
+            }
+            // Step the active tab's Y scale and address the revision to this group. Its ChartTabs
+            // applies the change to the active panel and consumes only revisions for its group.
+            HotkeyAction::ScalePlus | HotkeyAction::ScaleMinus => {
+                // "+" is the scale NUMBER growing, not the zoom: Moonbot's Scale + widens the band.
+                let scale_up = matches!(action, HotkeyAction::ScalePlus);
+                self.backend.update(cx, |b, bcx| {
+                    let next = crate::controls::step_scale(b.price_scale, scale_up);
+                    b.price_scale = next;
+                    b.price_scale_group = Some(group.clone());
+                    b.price_scale_rev = b.price_scale_rev.wrapping_add(1);
+                    bcx.notify();
+                });
+                true
+            }
+            // Moonbot's Ctrl+Right hits every chart, so the revision is global and unaddressed:
+            // each `ChartTabs` centres every stack it holds, detached windows included.
+            HotkeyAction::CenterChart => {
+                self.backend.update(cx, |b, bcx| {
+                    b.center_chart_rev = b.center_chart_rev.wrapping_add(1);
+                    bcx.notify();
+                });
+                true
+            }
+            // Same flip as the toolbar Live/Pause button: every live chart applies it through
+            // `ChartEngine::set_follow` on the next present.
+            HotkeyAction::ToggleLive => {
+                self.backend.update(cx, |b, bcx| {
+                    b.toggle_follow();
+                    bcx.notify();
+                });
+                true
+            }
+            // Advance this group's active fullscreen Main chart through a dedicated group revision.
+            // Keeping it separate from the scale revision prevents switching and zooming from
+            // consuming each other's signals.
+            HotkeyAction::SwitchCharts => {
+                self.backend.update(cx, |b, bcx| {
+                    b.switch_charts_group = Some(group.clone());
+                    b.switch_charts_rev = b.switch_charts_rev.wrapping_add(1);
+                    bcx.notify();
+                });
+                true
+            }
+            // Place a manual order through the globally hovered chart, which alone can translate
+            // the cursor position into a price. This is independent of which window has focus.
+            HotkeyAction::NewLong | HotkeyAction::NewShort => {
+                crate::hotkeys::place_order_at_hovered_chart(
+                    &self.backend,
+                    matches!(action, HotkeyAction::NewShort),
+                    cx,
+                )
+            }
+            // The chart shot is scoped to THIS window: a group window has no single unambiguous
+            // chart, so it resolves through the hover trail recorded for its own window rather
+            // than naming a panel here.
+            HotkeyAction::ChartShot => {
+                crate::panels::shot::copy_active_chart(&self.backend, window, cx)
+            }
+            // Built-in Ctrl+Shift+F10 restores all windows to on-screen positions.
+            HotkeyAction::ResetWindows => {
+                crate::window::windowing::reset_all_windows_onscreen(cx);
+                true
+            }
+            // Built-in Tab/Delete cancels the order tracked by the hovered chart.
+            HotkeyAction::CancelHoveredOrder => {
+                crate::hotkeys::cancel_hovered_order(&self.backend, &press, window, cx)
+            }
+            // Delete aims at the figure under the cursor, then the selected one, and only with
+            // neither falls back to hovered-order cancellation. The default figure binding resolves
+            // before built-in Tab/Delete and would otherwise shadow order cancellation permanently.
+            HotkeyAction::FigDelete => {
+                crate::hotkeys::fig_delete_or_cancel(&self.backend, &press, window, cx)
+            }
+            // Built-in Shift+Escape increments the global revision that closes every Main stack.
+            HotkeyAction::CloseAllCharts => {
+                self.backend.update(cx, |b, bcx| {
+                    b.close_all_charts_rev = b.close_all_charts_rev.wrapping_add(1);
+                    bcx.notify();
+                });
+                true
+            }
+            // Built-in Escape closes this group's active Main chart in either presentation. As in
+            // Moonbot, it leaves drawing mode enabled and does not close the group or detached window.
+            HotkeyAction::CloseActiveChart => {
+                self.backend.update(cx, |b, bcx| {
+                    b.close_active_chart_group = Some(group.clone());
+                    b.close_active_chart_rev = b.close_active_chart_rev.wrapping_add(1);
+                    // ChartTabs consumes this revision through its Backend observer. Without an
+                    // explicit notification, Escape waits for an unrelated market-data repaint.
+                    bcx.notify();
+                });
+                true
+            }
+            other => {
+                let hovered_target = self
+                    .backend
+                    .read(cx)
+                    .hovered_chart
+                    .clone()
+                    .and_then(|weak| weak.upgrade())
+                    .and_then(|chart| chart.read(cx).target_at_cursor());
+                self.backend.update(cx, |b, bcx| {
+                    let hovered_belongs_to_group = hovered_target
+                        .as_ref()
+                        .is_some_and(|(core, _)| b.core_belongs_to_group(&group, *core));
+                    let target = select_hotkey_target(
+                        hovered_target,
+                        hovered_belongs_to_group,
+                        b.main_chart_target(&group),
+                    );
+                    let active_core = b.active_trade_core(&group);
+                    crate::hotkeys::apply(other, b, bcx, &group, target, active_core)
+                })
+            }
+        }
+    }
+}
+
+/// Title and body of the missing-sound toast, in the active locale.
+///
+/// Args:
+///     notice: The name or ordinal the player could not find.
+///     folder: The terminal's sounds directory, shown so the file has somewhere to go.
+///     fallback: The clip that played instead, `ding1` today.
+///
+/// Returns:
+///     `(title, body)`. The title is `sounds.missing_title`; the body is `sounds.missing_name`
+///     or `sounds.missing_ordinal`.
+fn missing_sound_copy(
+    notice: &crate::media::sound::MissingSound,
+    folder: &str,
+    fallback: &str,
+) -> (String, String) {
+    let title = rust_i18n::t!("sounds.missing_title").to_string();
+    let body = match notice {
+        crate::media::sound::MissingSound::Name(name) => rust_i18n::t!(
+            "sounds.missing_name",
+            name = name,
+            folder = folder,
+            fallback = fallback
+        )
+        .to_string(),
+        crate::media::sound::MissingSound::Ordinal(n) => rust_i18n::t!(
+            "sounds.missing_ordinal",
+            n = n,
+            folder = folder,
+            fallback = fallback
+        )
+        .to_string(),
+    };
+    (title, body)
+}
+
+/// The missing-sound toast. Auto-hide stays at MoonNotification's default: a sticky card is
+/// what stacked one warning per custom Moonbot name over the chart.
+///
+/// Args:
+///     notice: The name or ordinal the player could not find.
+///     folder: The terminal's sounds directory.
+///     fallback: The clip that played instead.
+///
+/// Returns:
+///     A warning notification that hides on its own.
+fn missing_sound_notification(
+    notice: crate::media::sound::MissingSound,
+    folder: &str,
+    fallback: &str,
+) -> moon_ui::MoonNotification {
+    let (title, body) = missing_sound_copy(&notice, folder, fallback);
+    moon_ui::MoonNotification::warning(body).title(title)
+}
+
+/// Build the toast for one coin-menu strategy-edit outcome.
+///
+/// The `Sent` receipt auto-hides, while `Adjusted`/`Superseded`/`TimedOut` must remain visible
+/// until dismissed (see [`Self::drain_engine_action_toasts`] and `panels/report/actions.rs`).
+/// `Confirmed` never reaches here -- the absence of a toast IS the success signal, so
+/// `Backend::take_strategy_edit_toasts` never emits an event for it.
+fn strategy_edit_toast_notification(
+    toast: crate::backend::StrategyEditToast,
+) -> moon_ui::MoonNotification {
+    use crate::backend::StrategyEditToast as T;
+    use rust_i18n::t;
+    match toast {
+        T::Sent { coin } => {
+            moon_ui::MoonNotification::info(t!("shell.strat_edit_sent", coin = coin).to_string())
+        }
+        T::Adjusted { coin, changes } => moon_ui::MoonNotification::warning(
+            t!(
+                "shell.strat_edit_adjusted",
+                coin = coin,
+                diffs = crate::strategies::adjusted_diff_suffix(&changes)
+            )
+            .to_string(),
+        )
+        .autohide(false),
+        T::Superseded { coin } => moon_ui::MoonNotification::warning(
+            t!("shell.strat_edit_superseded", coin = coin).to_string(),
+        )
+        .autohide(false),
+        T::TimedOut { coin } => moon_ui::MoonNotification::warning(
+            t!("shell.strat_edit_timeout", coin = coin).to_string(),
+        )
+        .autohide(false),
+    }
+}
+
+/// The reason a failed Engine-action toast prints: the core's message, or its code when the
+/// message says nothing.
+///
+/// "Says nothing" includes a bare placeholder such as `*`, not only an empty string: on
+/// 2026-11-08 a Binance core rejected a leverage change with `-4421 "Subaccounts are restricted
+/// from using leverage greater than 5x."` in its own log, yet sent the terminal `code=400 msg=*`,
+/// and the toast read "…: *". A code at least tells the user the exchange refused.
+///
+/// Args:
+///     msg: Error text from the core's Engine-action event.
+///     code: Error code from the same event.
+///
+/// Returns:
+///     The text to append after the action label.
+fn engine_error_text(msg: &str, code: i32) -> String {
+    let msg = msg.trim();
+    if msg.chars().any(char::is_alphanumeric) {
+        msg.to_string()
+    } else {
+        format!("code {code}")
+    }
+}
+
+/// Return the brand of the core an Engine-action toast came from, which names its wallets.
+///
+/// The toast queue identifies a core only by its display name, so the brand is read through
+/// every session of that name and given only when they all agree. Two cores sharing a name on
+/// different exchanges get `None` — the generic wallet names — rather than one of them guessed.
+///
+/// Args:
+///     session: Session holding the cores and their venue directory.
+///     name: Display name the toast carries.
+///
+/// Returns:
+///     The one brand every core of that name trades on, or `None`.
+fn toast_core_brand(
+    session: &moon_core::session::SessionManager,
+    name: &str,
+) -> Option<moon_core::venue::Brand> {
+    let venues = session.core_venues();
+    let mut brands = session
+        .sessions()
+        .iter()
+        .filter(|core| core.name == name)
+        .map(|core| venues.get(&core.id).and_then(|venue| venue.brand()));
+    let first = brands.next()??;
+    brands.all(|brand| brand == Some(first)).then_some(first)
+}
+
+/// Build the human-readable Engine-action label for a result accepted or rejected by the core.
+///
+/// Wallet names come from `WalletKind::label_key` for the core's brand, matching the Assets
+/// wallet headings and the transfer dialog.
+///
+/// Args:
+///     kind: The action the core reported.
+///     brand: Brand of the reporting core, which names its wallets.
+///
+/// Returns:
+///     The localized action label.
+fn engine_action_label(
+    kind: &moon_core::feed::EngineActionKind,
+    brand: Option<moon_core::venue::Brand>,
+) -> String {
+    use moon_core::feed::EngineActionKind as K;
+    use rust_i18n::t;
+    match kind {
+        K::CancelAllOrders => t!("shell.engine_action.cancel_all").to_string(),
+        K::SetLeverage { market, leverage } => t!(
+            "shell.engine_action.set_leverage",
+            market = market,
+            lev = leverage
+        )
+        .to_string(),
+        K::SetHedgeMode { on: true } => t!("shell.engine_action.hedge_on").to_string(),
+        K::SetHedgeMode { on: false } => t!("shell.engine_action.hedge_off").to_string(),
+        K::ChangePositionType { market } => {
+            t!("shell.engine_action.change_position_type", market = market).to_string()
+        }
+        K::ConvertDust => t!("shell.engine_action.convert_dust").to_string(),
+        K::ConfirmRiskLimit { market } => {
+            t!("shell.engine_action.confirm_risk_limit", market = market).to_string()
+        }
+        K::SetMaMode { on: true } => t!("shell.engine_action.ma_on").to_string(),
+        K::SetMaMode { on: false } => t!("shell.engine_action.ma_off").to_string(),
+        K::TransferAsset {
+            asset,
+            qty,
+            from,
+            to,
+        } => t!(
+            "shell.engine_action.transfer",
+            // The amount as sent, cut at the core's places: a two-digit rounding read
+            // `0.012648` as `0.013`, a figure the exchange would have refused (#1316).
+            qty = moon_core::util::fmt::transfer_amount(*qty),
+            asset = asset,
+            from = t!(from.label_key(brand)).to_string(),
+            to = t!(to.label_key(brand)).to_string()
+        )
+        .to_string(),
+        K::ReloadOrderBook => t!("shell.engine_action.reload_order_book").to_string(),
+        K::RequestStrategiesSnapshot => {
+            t!("shell.engine_action.request_strategies_snapshot").to_string()
+        }
+        K::MoonStreamerSettings => t!("shell.engine_action.moon_streamer_settings").to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

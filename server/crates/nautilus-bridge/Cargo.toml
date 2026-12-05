@@ -1,0 +1,54 @@
+[package]
+name = "nautilus-bridge"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-3.0-only"
+description = "VPS bridge service connecting NautilusTrader v2 kernel to MoonTerminal over QUIC"
+
+[features]
+default = ["sim", "live"]
+sim = []
+live = [
+    "dep:nautilus-live",
+    "dep:nautilus-binance",
+    "dep:nautilus-bybit",
+    "dep:nautilus-okx",
+    "dep:nautilus-hyperliquid",
+    "nautilus-common/live",
+    "nautilus-system/live",
+]
+
+[dependencies]
+nautilus-moon-proto = { path = "../../../proto/nautilus-moon-proto" }
+
+nautilus-backtest = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75", features = ["high-precision"] }
+nautilus-common = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-core = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-data = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-execution = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-indicators = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-live = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75", features = ["node"], optional = true }
+nautilus-binance = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75", features = ["high-precision"], optional = true }
+nautilus-bybit = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75", features = ["high-precision"], optional = true }
+nautilus-okx = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75", features = ["high-precision"], optional = true }
+nautilus-hyperliquid = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75", features = ["high-precision"], optional = true }
+nautilus-model = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75", features = ["high-precision"] }
+nautilus-network = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-portfolio = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-risk = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-system = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+nautilus-trading = { git = "https://github.com/nautechsystems/nautilus_trader.git", rev = "f6a4b0647e10c973e11ca21c2938199518232b75" }
+
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+log = "0.4"
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+rcgen = "0.13"
+rust_decimal = "1"
+rust_decimal_macros = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging", "tls12"] }
+schemars = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal", "io-util"] }
+ustr = "1"

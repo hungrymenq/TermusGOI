@@ -1,0 +1,92 @@
+name: Сборка и тесты
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+
+jobs:
+  client:
+    name: Клиент Windows
+    runs-on: windows-2025
+    timeout-minutes: 100
+    env:
+      CARGO_BUILD_JOBS: "2"
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          lfs: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - name: Подготовить временные ключи SSH
+        run: |
+          python -m pip install cryptography bcrypt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/generate-ssh-test-keys.py
+      - name: Проверить клиент
+        run: cargo check --locked --workspace
+      - name: Прогнать тесты библиотек клиента
+        run: |
+          $gitRoot = Split-Path (Split-Path (Get-Command git).Source -Parent) -Parent
+          $env:Path += ";$gitRoot\usr\bin"
+          cargo test --locked --workspace --lib
+      - name: Собрать терминал
+        run: cargo build --locked --release -p moon-ui-gpui --bin moonterminal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: moonterminal-windows-x64
+          path: client/target/release/moonterminal.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  server:
+    name: Сервер Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            server
+            proto
+            deploy
+      - name: Установить зависимости сборки
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake libclang-dev libssl-dev pkg-config shellcheck
+      - name: Проверить протокол
+        run: cargo test --locked --manifest-path ../proto/nautilus-moon-proto/Cargo.toml
+      - name: Прогнать тесты моста и симуляции QUIC
+        run: cargo test --locked --workspace
+      - name: Проверить синтаксис скриптов
+        run: |
+          bash -n ../deploy/install-server.sh
+          bash -n ../deploy/update-server.sh
+          shellcheck ../deploy/install-server.sh ../deploy/update-server.sh
+      - name: Собрать мост
+        run: cargo build --locked --release -p nautilus-bridge
+      - name: Проверить unit systemd
+        run: |
+          sudo install -d /opt/termusgoi/current /opt/termusgoi/repo/server /etc/termusgoi
+          sudo install -m 0755 target/release/nautilus-bridge /opt/termusgoi/current/nautilus-bridge
+          sudo touch /etc/termusgoi/bridge.env /etc/termusgoi/auth.env
+          systemd-analyze verify ../deploy/systemd/nautilus-bridge.service
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: nautilus-bridge-linux-x64
+          path: server/target/release/nautilus-bridge
+          if-no-files-found: error
+          retention-days: 7

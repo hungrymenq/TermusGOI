@@ -1,0 +1,28 @@
+[Unit]
+Description=Мост NautilusTrader для MoonTerminal
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=termusgoi
+Group=termusgoi
+WorkingDirectory=/opt/termusgoi/repo/server
+EnvironmentFile=/etc/termusgoi/bridge.env
+EnvironmentFile=/etc/termusgoi/auth.env
+ExecStart=/opt/termusgoi/current/nautilus-bridge serve --mode ${NAUTILUS_MODE} --bind ${NAUTILUS_BIND} --data-dir /var/lib/nautilus-bridge
+Restart=always
+RestartSec=3s
+KillSignal=SIGINT
+StateDirectory=nautilus-bridge
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

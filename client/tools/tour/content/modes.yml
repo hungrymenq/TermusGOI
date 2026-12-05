@@ -1,0 +1,34 @@
+# First-class window-map modes. AUTO is the default schematic; MANUAL is the basic
+# hand-driven workspace alongside it. The `id`s stay `auto`/`classic` — they are the
+# persisted WorkspaceMode codes, not the names the user reads.
+# Labels and leads are authored here; tips reuse locales/<lang>/workspace.<lang>.yml so they
+# cannot drift from the in-app workspace-mode control.
+# Edited by hand; rendered into docs/tour/index.html by `make tour`.
+
+_schema: tour.modes.v1
+modes:
+- id: classic
+  label:
+    ru: MANUAL режим
+    en: MANUAL mode
+  tip:
+    locale: workspace.mode.classic_tip
+  lead:
+    ru: Девятнадцать зон. Наведите мышь на окно — границы зон проявятся; кликните любую или пройдите их
+      клавишей Tab.
+    en: Nineteen zones. Hover the window and their outlines appear; click any of them, or walk through
+      with Tab.
+- id: auto
+  default: true
+  label:
+    ru: AUTO режим
+    en: AUTO mode
+  tip:
+    locale: workspace.mode.auto_tip
+  lead:
+    ru: Девятнадцать зон рабочего пространства AUTO — левая рейка ядер, закреплённые графики и
+      общая раскладка без открепления окон. Наведите мышь на окно — границы зон проявятся; кликните любую
+      или пройдите их клавишей Tab.
+    en: Nineteen AUTO workspace zones — the left core rail, pinned charts, and a shared layout
+      with window detachment disabled. Hover the window and their outlines appear; click any of them,
+      or walk through with Tab.

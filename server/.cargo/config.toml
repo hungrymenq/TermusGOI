@@ -1,0 +1,3 @@
+[build]
+# Cap parallel rustc/linker jobs so 12-thread CPU stays responsive during builds
+jobs = 6

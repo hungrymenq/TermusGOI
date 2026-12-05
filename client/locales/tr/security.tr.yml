@@ -1,0 +1,77 @@
+# Security block of the General settings tab and the startup login window.
+# rust-i18n `_version: 1` format: one language per file, flat dotted keys. Interpolation: %{var}.
+_version: 1
+
+# --- Settings → General → Security ---
+security.title: "Güvenlik"
+security.password: "Parola"
+security.confirm: "Tekrar"
+security.mismatch: "Parolalar uyuşmuyor"
+
+# --- Launch gate ---
+security.launch: "Açılışta parola"
+
+# --- servers.enc encryption password ---
+security.file: "servers.enc şifreleme parolası"
+security.rule: "En az %{min} karakter ve iki farklı karakter sınıfı."
+security.bits: "≈%{bits} bit"
+
+# --- Strength meter ---
+security.level.empty: "—"
+security.level.weak: "Zayıf"
+security.level.fair: "Orta"
+security.level.good: "İyi"
+security.level.strong: "Güçlü"
+security.issue.none: "Kabul edildi"
+security.issue.short: "Çok kısa: en az %{min} karakter"
+security.issue.common: "Bilinen bir sözcük içeriyor — tek parça olarak tahmin edilir"
+security.issue.repeats: "Çoğu aynı karakterin tekrarı"
+security.issue.sequence: "Ardışık karakter dizileri anında tahmin edilir"
+security.issue.one_class: "Yalnızca bir karakter sınıfı — rakam, büyük harf veya simge ekleyin"
+security.issue.low_entropy: "Çok tahmin edilebilir — uzatın ve çeşitlendirin"
+
+# --- Machine key slots ---
+security.machines: "Erişimi olan makineler: %{used} / %{max}"
+security.machines_forgotten: "Diğer makinelerin erişimi kaldırıldı"
+
+# --- Apply results ---
+security.applied: "Parolalar kaydedildi"
+security.pending_write: "Parolalar kabul edildi; kaydediliyor…"
+security.err.not_saved: "Parola kabul edildi ama yapılandırma kaydedilmedi; yukarıdaki hatayı düzeltip yeniden kaydedin"
+security.err.empty: "Bir parola girin"
+security.err.mismatch: "Parolalar uyuşmuyor"
+security.err.not_editable: "Yapılandırma bu çalıştırmada açılmadı, parolayı saklayacak yer yok"
+security.err.backend: "Anahtar deposu kullanılamıyor, hiçbir şey saklanmadı"
+security.not_editable: "servers.enc bu çalıştırmada açılmadı, parolalar kullanılamaz"
+security.err.weak: "Şifreleme parolası çok zayıf"
+
+# --- Login window ---
+login.window_title: "MoonTerminal — Giriş"
+login.title: "Giriş"
+login.placeholder: "Parola"
+login.enter: "Giriş yap"
+login.exit: "Çıkış"
+login.start_over: "Baştan başla"
+login.file_subtitle: "servers.enc bu makinenin anahtarıyla açılamıyor. Şifreleme parolasını girin; makine erişimi sonra hatırlar."
+login.launch_subtitle: "Açılış parolasını girin."
+login.locked_subtitle: "servers.enc başka bir makinenin anahtarıyla şifreli ve üzerinde şifreleme parolası yok. Dosyayı açmanın bir yolu yok."
+login.throttled: "Art arda hatalardan sonra giriş yavaşlar"
+login.err.empty: "Bir parola girin"
+login.err.backend: "Parola denetlenemedi; günlüğe bakın"
+login.err.wrong: "Yanlış parola"
+
+# Settings redesign (phases 3-5)
+security.machines.title: "Erişimi olan bilgisayarlar"
+security.machines.label: "Dosyayı parolasız açar"
+security.machines.count: "%{n} / %{max}"
+security.machines.keep_only: "Yalnızca bunu tut…"
+security.machines.keep_only_off: "Yalnızca bu bilgisayarın erişimi var; iptal edilecek bir şey yok."
+security.machines.hint: "İptal hemen kaydedilir."
+security.machines.confirm_title: "Erişim yalnızca bu bilgisayarda kalsın mı?"
+security.machines.confirm_body: "Diğer bilgisayarlar bağlantı dosyasını artık parolasız açamaz. Değişiklik hemen kaydedilir."
+security.machines.confirm_btn: "Yalnızca bunu tut"
+security.unrecoverable: "Kurtarılamaz. Yeni bilgisayarda parolayı unutursanız çekirdek anahtarlarını yeniden girmeniz gerekir."
+security.launch.title: "Açılışta parola"
+security.launch.hint: "Her açılışta sorulur. Çekirdek anahtarlarını şifrelemez."
+security.file.title: "Bağlantı dosyası şifreleme"
+security.file.hint: "Yalnızca dosyanın kendiliğinden açılmadığı bilgisayarda gerekir."

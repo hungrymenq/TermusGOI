@@ -1,0 +1,190 @@
+[package]
+name = "moon-ui-gpui"
+version = "0.1.0"
+edition = "2024"
+description = "MoonTerminal GPUI shell over moon-core and MoonUI."
+
+[features]
+default = ["linux-x11", "linux-wayland"]
+debug-tools = ["moon-core/moonproto-diagnostics"]
+# Pairs with `--profile inspector` (see the workspace Cargo.toml) to build the UI-control atlas.
+# Carries no dependency and no code HERE: the atlas itself is a local overlay outside this
+# repository, and `build.rs` arms it only when this feature and that overlay are both present.
+# Enabling it without the overlay changes nothing but a build warning.
+ui-inspector = []
+linux-x11 = ["gpui_platform/x11"]
+linux-wayland = ["gpui_platform/wayland"]
+
+[[bin]]
+name = "moonterminal"
+path = "src/main.rs"
+
+[build-dependencies]
+ico = "0.3"
+winresource = "0.1"
+
+[dependencies]
+# Shared backend (config/session/market/metrics/...). UI-agnostic.
+moon-core = { path = "../moon-core" }
+nautilus-moon-proto = { path = "../../../proto/nautilus-moon-proto" }
+moon-tg = { path = "../moon-tg" }
+# The station's server setup (Settings -> Telegram -> Bot on a server).
+moon-remote = { path = "../moon-remote" }
+zeroize = "1"
+# Platform-neutral chart math/geometry (view/axes/transform/build_order_geometry/instance types,
+# constants). chartdx renders the data via DX11 on Windows, Metal on macOS, and wgpu on Linux.
+moon-chart = { path = "../moon-chart" }
+image = "0.25"
+# Not used directly — pinned to hold back a transitive break. zune-core 0.5.2 makes
+# zune-jpeg 0.5.15 (pulled in by image and tiff) fail to compile with "macro expansion ends
+# with an incomplete expression". The committed Cargo.lock now holds this too, but the `=`
+# requirement stays: it survives a `cargo update` that the lock alone would not, and it states
+# the constraint where a reader meets the dependency. Drop both once zune-jpeg 0.5.16 ships
+# (only 0.5.16-rc1 exists).
+zune-core = "=0.5.1"
+bytemuck = { version = "1", features = ["derive"] }
+# Embedded coin icon set (assets/coins), so icons ship in the build without a
+# separate folder beside the executable; disk files take priority for adding icons without rebuilding.
+include_dir = "0.7"
+# Rasterizes the brand-coloured exchange logos (assets/exchanges/*.svg) into GPUI textures.
+# GPUI's own `svg()` element is an ALPHA MASK tinted by one `text_color`, so it cannot draw a
+# multi-colour brand tile at all. resvg is already in the tree as a gpui dependency, so this adds a
+# direct name rather than a new build.
+resvg = "0.45"
+# QR encoding for the core's Telegram QR login. `default-features = false` drops the crate's
+# `image`/`svg`/`pic` renderers: we only need the module matrix and draw it with GPUI quads.
+qrcode = { version = "0.14", default-features = false }
+
+# Canonical Moon UI source: standalone GPUI runtime + Moon components.
+# Local development overrides this Git source through untracked `.cargo/config.toml`.
+gpui = { package = "moon-gpui", git = "https://github.com/Moonbot-Tech/MoonUI", branch = "master" }
+# runtime_shaders: compile Metal shaders at runtime via the OS Metal framework
+# instead of the `metal` CLI (ships only with full Xcode). Lets the build work with
+# just Command Line Tools on macOS; no-op on Windows/Linux.
+gpui_platform = { package = "moon-gpui-platform", git = "https://github.com/Moonbot-Tech/MoonUI", branch = "master", features = ["font-kit", "runtime_shaders"] }
+moon-ui = { package = "moon-ui", git = "https://github.com/Moonbot-Tech/MoonUI", branch = "master" }
+gpui-component = { package = "moon-ui-components", git = "https://github.com/Moonbot-Tech/MoonUI", branch = "master" }
+
+anyhow = "1"
+log = "0.4"
+# Civil date/time conversion across Report, Analytics, charts, logs, and their controls;
+# compatible Cargo resolution with MoonUI shares the NaiveDate type used by MoonDate.
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+# IANA time zones for every application-wide civil-time surface: summer-time transitions come from
+# the tz database instead of rules of our own. The database is compiled INTO the binary, which is
+# what makes it work on Windows (no system tzdata) — and what freezes it at build time, so a zone
+# whose government moves a transition needs a dependency bump and a release.
+# `filter-by-regex` is deliberately not used: it is driven by a build-time environment variable
+# this repo has no tracked mechanism for, and it makes every zone outside the filter unparsable —
+# a live hazard, since layout.toml holds a hand-editable zone id.
+chrono-tz = "0.10"
+# Read the operating system's IANA zone once for profiles that have never chosen a display zone.
+# The exact id is persisted immediately through the normal layout path; later startups do not
+# consult the OS again unless the saved clock fields are still absent.
+iana-time-zone = "0.1"
+env_logger = "0.11"
+# UI localization: dictionaries in `locales/<lang>/*.yml` (see locales/README.md).
+# Compatible Cargo resolution with MoonUI shares the global locale backend.
+rust-i18n = "4.1"
+# The Report panel queries the local SQLite database through moon-core. The version and
+# bundled feature are unified with moon-core, avoiding a separate SQLite build.
+rusqlite = "0.41.1"
+# Serialization of dock and detached-window layouts (-> docks.json / detached.json).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Display identity persisted alongside window geometry; `serde` so it round-trips
+# through the config files as a plain string.
+uuid = { version = "1", features = ["serde"] }
+sha2 = "0.10"
+getrandom = "0.2"
+# Excel (.xlsx) export from the Report panel's save menu (report/export.rs).
+rust_xlsxwriter = "0.100.0"
+
+# Native Windows APIs for the DX11 renderer, window integration, audio, and crash handling.
+# Application-wide time-zone conversion is cross-platform through chrono-tz above; moon-chart
+# remains Windows-free.
+# Version 0.61 aligns with MoonUI's windows dependency to share the same windows-rs types.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_Media_Audio",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    # OpenClipboard/EmptyClipboard/SetClipboardData/RegisterClipboardFormatW, so the chart shot can
+    # publish one bitmap under BOTH CF_DIB and the registered "PNG" format in a single ownership
+    # window (panels/chart/shot/clipboard_win.rs). GPUI's own writer publishes "PNG" alone, and a
+    # second format cannot be appended after it: SetClipboardData needs ownership, which only
+    # EmptyClipboard establishes.
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    # GlobalAlloc/GlobalLock/GlobalUnlock - the GMEM_MOVEABLE blocks the clipboard takes ownership of.
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    # K32EnumProcessModules/K32GetProcessMemoryInfo for the crash report (diagnostics/crash/context.rs).
+    "Win32_System_ProcessStatus",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Threading",
+    # The CF_DIB clipboard format id.
+    "Win32_System_Ole",
+    "Win32_UI_HiDpi",
+    # GetDoubleClickTime, so the chart pairs its own presses on the same interval the platform
+    # used to count them (panels/chart/click_series.rs).
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+raw-window-handle = "0.6"
+
+# The POSIX crash handler (diagnostics/crash/posix.rs): sigaction/dladdr/write, and the frame
+# walk `backtrace::trace_unsynchronized` — std's own backtrace crate, already in the tree.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+backtrace = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Must resolve to MoonUI's wgpu package: raw GPU pointers carry Rust objects, not a C ABI.
+wgpu = { version = "29.0.1" }
+x11 = { version = "2.21", features = ["xlib", "xtest"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+metal = "0.33"
+foreign-types = "0.5"
+block = "0.1"
+objc = "0.2"
+core-graphics = "0.24"
+# Still-image capture of our own window and the native header text rasterizer (#860).
+objc2 = "0.6.4"
+block2 = "0.6.2"
+objc2-foundation = "0.3.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAttributedString", "NSBitmapImageRep", "NSColor", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImageRep", "NSResponder", "NSStringDrawing", "NSView", "NSWindow", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CATransaction"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGImage"] }
+# The AppKit NSView behind a GPUI window, read by the chart shot (panels/chart/shot/mac.rs).
+raw-window-handle = "0.6"
+
+[dev-dependencies]
+# Validate the native Linux shaders on every test host, before wgpu creates a live pipeline.
+naga = { version = "29.0.1", features = ["wgsl-in"] }
+# `test-support` is what makes `gpui::TestAppContext` / `gpui::VisualTestContext` -- and with them
+# `#[gpui::test]` and a real headless `draw()` -- nameable from this crate's tests. GPUI gates both
+# behind `cfg(any(test, feature = "test-support"))`, so without this line a test can only assert on
+# the SHAPE of the source; with it, a test can lay out and paint an element tree and time it. That
+# is the only in-repo instrument that can measure a rendering change here, because `moon-ui-gpui`
+# is a binary crate with no `[lib]` and the application itself must never be run on a developer
+# machine holding live keys.
+#
+# A dev-dependency, deliberately: the workspace is on resolver "2", so this feature reaches the
+# test build only and never the shipped binary. MoonUI's own `moon-ui-components` declares it the
+# same way.
+gpui = { package = "moon-gpui", git = "https://github.com/Moonbot-Tech/MoonUI", branch = "master", features = ["test-support"] }
+
+[lints]
+workspace = true

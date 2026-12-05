@@ -1,0 +1,475 @@
+//! Report column formatting and persisted quote-identity regression tests.
+
+// Explicit imports on purpose: the parent re-exports `gpui::*`, whose `test` would
+// shadow the built-in attribute and make `#[test]` expand recursively.
+use super::{
+    DateForm, basecurrency_text, cell, cell_display_text, date_text, effective_visible_columns,
+    header_for, header_label, is_numeric_report_column, report_columns, toggled_all_columns,
+    value_to_string,
+};
+use crate::panels::common::side_word;
+use chrono_tz::Tz;
+use moon_core::db::ReportAxis;
+use moon_ui::MoonPalette;
+use rusqlite::types::Value;
+use std::collections::{HashMap, HashSet};
+
+/// Missing closes stay blank before offset conversion, while real closes keep their local time.
+#[test]
+fn open_position_close_is_blank_in_grid_and_exports_before_clock_projection() {
+    for offset_secs in [-10_800, 10_800] {
+        let axis = ReportAxis::from_measured(
+            HashMap::from([(
+                7,
+                vec![moon_core::db::report_axis::OffsetSegment {
+                    from_utc: 0,
+                    offset_secs,
+                }],
+            )]),
+            Tz::Europe__Warsaw,
+        );
+        for value in [
+            Value::Null,
+            Value::Integer(0),
+            Value::Real(0.0),
+            Value::Integer(-1),
+        ] {
+            assert_eq!(
+                cell(
+                    "closedate",
+                    &value,
+                    None,
+                    MoonPalette::default(),
+                    &axis,
+                    7,
+                    Tz::UTC
+                )
+                .0,
+                ""
+            );
+            assert_eq!(
+                crate::panels::report::export::field_text("closedate", &value, &axis, 7, Tz::UTC),
+                ""
+            );
+        }
+        // 2026-09-10 12:00 UTC is 14:00 in Warsaw, regardless of the source core's clock.
+        let closed = Value::Integer(1_789_041_600 + i64::from(offset_secs));
+        assert_eq!(
+            cell(
+                "closedate",
+                &closed,
+                None,
+                MoonPalette::default(),
+                &axis,
+                7,
+                Tz::UTC
+            )
+            .0,
+            "2026-09-10 14:00:00"
+        );
+        assert_eq!(
+            crate::panels::report::export::field_text("closedate", &closed, &axis, 7, Tz::UTC),
+            "2026-09-10 14:00:00"
+        );
+    }
+}
+
+// REPAIRED at the PROVE task, by removal: `cell_tooltip` -- the free-text-column-gated tooltip
+// this test probed (`valuation_source_tooltip_keeps_complete_provenance`) -- no longer exists.
+// The fix barrier deliberately superseded it: `report_data_cell`'s own docstring now states
+// "every non-empty cell now truncates and tooltips its complete text, not only the free-text
+// columns", so the exact distinction this test drew (VALUATION_SOURCE_COLUMN tooltips, "coin"
+// does not) is not a narrowed contract that regressed -- it is a contract that was intentionally
+// widened and has no equivalent function left to call. `report_data_cell` is a private fn
+// returning an opaque `MoonDataCell` (no accessor reaches its built tooltip text without a
+// `gpui::TestAppContext` render pass), so there is no cheap unit-level successor; the widened
+// claim is covered structurally by
+// `tests/theme_contract/report.rs::the_date_cell_builds_display_and_tooltip_from_one_resolved_zone_in_the_right_order`
+// for the date branch, which is the one branch this PROVE task's ranked list calls out as
+// unreviewed production code.
+
+/// A generic text cell uses the shared flattener and trims its edges.
+#[test]
+fn drawn_cells_fold_breaks_and_trim_edges() {
+    let raw = Value::Text(" a\r\nb ".to_string());
+    assert_eq!(cell_display_text(&raw), "a ¶ b");
+}
+
+/// Text used as an identity remains verbatim.
+#[test]
+fn identity_values_are_not_reshaped() {
+    let raw = Value::Text(" SPKUSDT ".to_string());
+    assert_eq!(value_to_string(&raw), " SPKUSDT ");
+}
+
+/// Non-text values use the raw conversion formatting.
+#[test]
+fn non_text_values_are_untouched() {
+    assert_eq!(cell_display_text(&Value::Null), "");
+    assert_eq!(cell_display_text(&Value::Integer(42)), "42");
+    assert_eq!(cell_display_text(&Value::Real(1.5)), "1.5");
+}
+
+/// Removing the synthetic Profit % header or numeric classification must fail these assertions;
+/// otherwise the new column either exposes its internal key or aligns unlike its values.
+#[test]
+fn profit_percent_has_a_readable_numeric_column_contract() {
+    assert_eq!(header_for("profitpct"), "profit %");
+    assert!(is_numeric_report_column("profitpct"));
+}
+
+/// MoonBot's technical labels must reach both the table and the Columns menu without changing the
+/// raw schema names used by export and clipboard copy.
+#[test]
+fn moonbot_technical_headers_match_in_every_language() {
+    let expected = [
+        ("takeprofitlag", "LagTP"),
+        ("btc1hdelta", "dBTC"),
+        ("btc24hdelta", "d24BTC"),
+        ("exchange1hdelta", "dMarket"),
+        ("exchange24hdelta", "dM24"),
+        ("btc5mdelta", "dBTC5m"),
+        ("bvsvratio", "bvsv"),
+        ("lev", "Lev"),
+        ("hvolf", "HVolFast"),
+        ("hvol", "H. Vol"),
+        ("dvol", "D. Vol"),
+        (moon_core::db::PROFIT_ABS_COLUMN, "ProfitAbs"),
+    ];
+    for language in ["en", "es", "pt", "ru", "tr", "uk", "vi", "zh"] {
+        let _locale = crate::test_locale::force(language);
+        for (column, label) in expected {
+            assert_eq!(header_label(column), label, "{language}: {column}");
+            assert_eq!(
+                super::column_menu_label(column),
+                format!("{label} — {column}"),
+                "{language}: Columns menu entry for {column}"
+            );
+            assert_eq!(header_for(column), column, "raw header for {column}");
+        }
+    }
+}
+
+/// Profit % follows the same translated noun as its neighbouring profit columns in every locale.
+#[test]
+fn profit_percent_label_follows_the_locales_profit_neighbour() {
+    for (language, label) in [
+        ("en", "Profit %"),
+        ("es", "Beneficio %"),
+        ("pt", "Lucro %"),
+        ("ru", "Профит %"),
+        ("tr", "Kâr %"),
+        ("uk", "Прибуток %"),
+        ("vi", "Lãi %"),
+        ("zh", "盈利 %"),
+    ] {
+        let _locale = crate::test_locale::force(language);
+        assert_eq!(header_label("profitpct"), label);
+    }
+}
+
+/// ProfitAbs uses Profit %'s signed two-decimal percent display and empty no-value cell.
+#[test]
+fn profit_abs_formats_like_profit_percent() {
+    let axis = ReportAxis::identity_core_local();
+    let palette = MoonPalette::default();
+    let column = moon_core::db::PROFIT_ABS_COLUMN;
+    assert!(is_numeric_report_column(column));
+    assert_eq!(header_for(column), column);
+    assert_eq!(
+        cell(column, &Value::Real(5.0), None, palette, &axis, 0, Tz::UTC).0,
+        "+5.00%"
+    );
+    assert_eq!(
+        cell(column, &Value::Real(-2.5), None, palette, &axis, 0, Tz::UTC).0,
+        "-2.50%"
+    );
+    assert_eq!(
+        cell(column, &Value::Null, None, palette, &axis, 0, Tz::UTC).0,
+        ""
+    );
+}
+
+/// Persisted quote ordinals must display as exact tickers rather than opaque integers.
+///
+/// Removing `columns.rs:basecurrency_text` makes a USDC report row show `8`, hiding the identity
+/// that makes its profit and totals meaningfully different from USDT.
+#[test]
+fn basecurrency_column_decodes_known_quote_ordinals() {
+    assert_eq!(basecurrency_text(&Value::Integer(8)), "USDC");
+    assert_eq!(basecurrency_text(&Value::Integer(0)), "BTC");
+    assert_eq!(
+        basecurrency_text(&Value::Integer(26)),
+        "26",
+        "unknown persisted ordinals must not be guessed"
+    );
+}
+
+/// `columns.rs:effective_visible_columns` must remove only `core_name` when its AutoCore
+/// flag is true. Filtering by saved-set cardinality instead would also reveal the user-hidden
+/// `comment` column or hide `core_name` in Overview and Classic.
+#[test]
+fn auto_core_lens_removes_only_core_name_from_the_saved_visible_set() {
+    let cols = ["closedate", "core_name", "coin", "comment"]
+        .into_iter()
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    let visible = HashSet::from(["core_name".to_string(), "coin".to_string()]);
+
+    assert_eq!(
+        effective_visible_columns(&cols, &visible, false)
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>(),
+        vec![1, 2],
+        "Classic, Overview, and standalone use the raw saved preference"
+    );
+    assert_eq!(
+        effective_visible_columns(&cols, &visible, true)
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>(),
+        vec![2],
+        "AutoCore hides core_name but must not reveal another saved-hidden column"
+    );
+}
+
+/// `columns.rs:toggled_all_columns` must modify only columns available in the current context.
+/// Rebuilding the set from available names would erase dormant `core_name`, so returning to
+/// Overview would lose the user's prior preference.
+#[test]
+fn auto_core_all_toggle_preserves_the_dormant_core_name_preference() {
+    let cols = ["closedate", "core_name", "coin"]
+        .into_iter()
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    let partial = HashSet::from(["core_name".to_string(), "coin".to_string()]);
+
+    let all_on = toggled_all_columns(&cols, &partial, true);
+    assert_eq!(
+        all_on,
+        HashSet::from([
+            "closedate".to_string(),
+            "core_name".to_string(),
+            "coin".to_string(),
+        ])
+    );
+    assert_eq!(
+        toggled_all_columns(&cols, &all_on, true),
+        HashSet::from(["closedate".to_string(), "core_name".to_string()]),
+        "turning available columns off keeps the first available and dormant core_name"
+    );
+
+    let core_name_hidden = HashSet::from(["coin".to_string()]);
+    assert_eq!(
+        toggled_all_columns(&cols, &core_name_hidden, true),
+        HashSet::from(["closedate".to_string(), "coin".to_string()]),
+        "All must not re-enable a dormant preference that the user saved hidden"
+    );
+}
+
+/// Breakage: `report_columns` passes `header_label(col)` as the `MoonDataTableColumn` KEY as well
+/// as its title, instead of only its title. Consequence: every user's persisted column widths and
+/// sort column are stored under the raw name, so a switch to the localized key orphans every saved
+/// layout silently on upgrade and the table resets.
+#[test]
+fn report_columns_key_stays_the_raw_name_while_the_title_is_the_label() {
+    let _locale = crate::test_locale::force("en");
+    let cols = vec!["profitbtc".to_string(), "coin".to_string()];
+    let vis = vec![0usize, 1usize];
+    let widths: HashMap<String, f32> = HashMap::new();
+    let built = report_columns(&cols, &vis, &widths);
+
+    assert_eq!(
+        built[0].key.to_string(),
+        "profitbtc",
+        "the persisted key must stay the raw DB name"
+    );
+    assert_eq!(
+        built[0].title.to_string(),
+        header_label("profitbtc"),
+        "the visible title is the human label"
+    );
+    assert_eq!(built[1].key.to_string(), "coin");
+}
+
+/// Breakage: `header_label`'s fallback for a runtime column outside `DISPLAY_COLUMNS` implemented
+/// as a bare `t!(format!("report.col.{col}"))`. `t!` returns the literal key text on a miss, and the
+/// runtime schema genuinely carries columns outside `DISPLAY_COLUMNS`
+/// (`moon-core/src/db/report_read.rs`), so an unknown core column's header would render as the raw
+/// text `report.col.whatever` instead of falling back to the column's own name.
+#[test]
+fn header_label_falls_back_to_the_raw_name_for_an_unkeyed_column() {
+    let unkeyed = "a_core_column_outside_display_columns";
+    let label = header_label(unkeyed);
+    assert_eq!(
+        label,
+        header_for(unkeyed),
+        "an unkeyed column must fall back to the same raw text header_for uses"
+    );
+    assert!(
+        !label.starts_with("report.col."),
+        "a locale miss must never leak the raw key text: got {label:?}"
+    );
+}
+
+/// Breakage: compacting the date INSIDE `cell()` instead of in the render path.
+/// `widths.rs::natural_widths` measures `cell()`'s own output, so on a page where every visible row
+/// is from today the date column would be measured at clock width and then clip the full
+/// timestamps that appear the instant an older row scrolls into view -- a width that jitters with
+/// the data. `cell()` must therefore always return the LONG form; only the render path may compact.
+#[test]
+fn cell_keeps_the_long_date_form_even_for_a_row_from_today() {
+    let now = moon_core::util::time::now_unix_secs() as i64;
+    let axis = ReportAxis::identity_core_local();
+    let p = MoonPalette::default();
+
+    let (text, _) = cell(
+        "closedate",
+        &Value::Integer(now),
+        None,
+        p,
+        &axis,
+        0,
+        Tz::UTC,
+    );
+
+    assert_eq!(
+        text,
+        moon_core::util::display_time::format_second(now, axis.zone()),
+        "cell() must always render the full timestamp; compaction belongs to the render path"
+    );
+}
+
+/// Breakage: printing seconds on every date column, on none of them, or letting the grid and the
+/// files disagree (#1391). Opened and Closed carry the second MoonBot's own report prints;
+/// `sellsetdate` and `last_update_at` stay on minutes, because seconds there would only widen two
+/// columns nobody asked about. The minute form is what a too-narrow cell paints, so it must be the
+/// same stamp with the seconds dropped, not a different instant.
+#[test]
+fn only_opened_and_closed_print_seconds_and_the_exports_follow_the_grid() {
+    let axis = ReportAxis::identity_core_local();
+    let p = MoonPalette::default();
+    // 2023-11-14 22:13:20 UTC.
+    let stamp = Value::Integer(1_700_000_000);
+    let grid = |col: &str| cell(col, &stamp, None, p, &axis, 0, Tz::UTC).0;
+    let file =
+        |col: &str| crate::panels::report::export::field_text(col, &stamp, &axis, 0, Tz::UTC);
+
+    for col in ["buydate", "closedate"] {
+        assert_eq!(grid(col), "2023-11-14 22:13:20", "{col} in the grid");
+        assert_eq!(
+            file(col),
+            "2023-11-14 22:13:20",
+            "{col} in CSV, XLSX and the copy"
+        );
+        assert_eq!(
+            date_text(col, &stamp, &axis, 0, Tz::UTC, DateForm::Minute),
+            "2023-11-14 22:13",
+            "{col} in a column too narrow for seconds"
+        );
+    }
+    for col in ["sellsetdate", "last_update_at"] {
+        assert_eq!(grid(col), "2023-11-14 22:13", "{col} in the grid");
+        assert_eq!(
+            file(col),
+            "2023-11-14 22:13",
+            "{col} in CSV, XLSX and the copy"
+        );
+    }
+}
+
+/// Breakage: formatting the second form without `format_minute`'s unknown rule. A zero open time
+/// would paint `1970-01-01 00:00:00` in the grid and in every exported file, where the minute form
+/// it replaces printed nothing.
+#[test]
+fn an_unknown_open_time_stays_blank_in_the_second_form() {
+    let axis = ReportAxis::identity_core_local();
+    for value in [Value::Null, Value::Integer(0), Value::Integer(-5)] {
+        assert_eq!(
+            cell(
+                "buydate",
+                &value,
+                None,
+                MoonPalette::default(),
+                &axis,
+                0,
+                Tz::UTC
+            )
+            .0,
+            ""
+        );
+        assert_eq!(
+            crate::panels::report::export::field_text("buydate", &value, &axis, 0, Tz::UTC),
+            ""
+        );
+    }
+}
+
+/// Breakage: the shared badge word changes (`common::side_word`) without `cell()`'s `"isshort"`
+/// arm changing to match. Consequence: `widths.rs::natural_widths` measures `cell()`'s text for a
+/// column that is actually painted through the dedicated side badge cell, so the column is sized
+/// for text it never paints.
+#[test]
+fn cell_isshort_text_matches_the_shared_side_word() {
+    let axis = ReportAxis::identity_core_local();
+    let p = MoonPalette::default();
+
+    let (short_text, _) = cell("isshort", &Value::Integer(1), None, p, &axis, 0, Tz::UTC);
+    let (long_text, _) = cell("isshort", &Value::Integer(0), None, p, &axis, 0, Tz::UTC);
+
+    assert_eq!(short_text, side_word(true));
+    assert_eq!(long_text, side_word(false));
+}
+
+/// The market-delta family prints at most two places, trailing zeros dropped, and a move under
+/// half a hundredth prints `0` with no sign (#1338). Prices and BTC profit keep their precision.
+///
+/// Breakage this pins: dropping the delta arm brings back the eight-place `424.19039569`;
+/// widening it to every numeric column flattens a `0.00001234` price to `0`; a plain `{:.2}`
+/// prints `-0` for a tiny negative delta.
+#[test]
+fn market_deltas_print_at_most_two_places() {
+    let axis = ReportAxis::identity_core_local();
+    let text = |col: &str, value: Value| {
+        cell(col, &value, None, MoonPalette::default(), &axis, 0, Tz::UTC).0
+    };
+    for (raw, shown) in [
+        (424.19039569, "424.19"),
+        (2.68740006, "2.69"),
+        (0.29641743, "0.3"),
+        (-0.00990112, "-0.01"),
+        (0.00442328, "0"),
+        (-0.00442328, "0"),
+        (87.80095977, "87.8"),
+    ] {
+        assert_eq!(text("d3h", Value::Real(raw)), shown, "{raw}");
+    }
+    assert_eq!(text("exchange1hdelta", Value::Real(0.31388810)), "0.31");
+    assert_eq!(text("vd1m", Value::Integer(17)), "17");
+    assert_eq!(text("pricebug", Value::Text("n/a".into())), "n/a");
+    assert_eq!(text("buyprice", Value::Real(0.00001234)), "0.00001234");
+    assert_eq!(text("quantity", Value::Real(12.3456)), "12.3456");
+}
+
+/// H. Vol, HVolFast and D. Vol print MoonBot's report ladder in the table (#1390), and nothing else
+/// is shortened with them.
+///
+/// Breakage this pins: dropping the volume arm brings back the generic `188790000`; widening it to
+/// every numeric column turns a `0.001` quantity into `0.0`; a text value must keep the generic
+/// path rather than print as an empty cell.
+#[test]
+fn turnover_columns_print_moonbots_report_ladder() {
+    let axis = ReportAxis::identity_core_local();
+    let text = |col: &str, value: Value| {
+        cell(col, &value, None, MoonPalette::default(), &axis, 0, Tz::UTC).0
+    };
+    for col in ["hvol", "hvolf", "dvol"] {
+        assert_eq!(text(col, Value::Real(188_790_000.0)), "188.8 m", "{col}");
+        assert_eq!(text(col, Value::Real(12_345.0)), "12.3 k", "{col}");
+        assert_eq!(text(col, Value::Real(1_234.56)), "1234.6", "{col}");
+        assert_eq!(text(col, Value::Real(3.456)), "3.46", "{col}");
+        assert_eq!(text(col, Value::Integer(9)), "9.0", "{col}");
+        assert_eq!(text(col, Value::Text("n/a".into())), "n/a", "{col}");
+    }
+    assert_eq!(text("quantity", Value::Real(0.001)), "0.001");
+    assert_eq!(text("spentbtc", Value::Real(188_790_000.0)), "188790000.00");
+}

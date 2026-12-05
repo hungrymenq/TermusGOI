@@ -1,0 +1,215 @@
+//! Regression tests for Assets table columns, wallet selection, and Market Sell scope checks.
+
+// Explicit imports, NOT `use super::*`: the parent re-exports `gpui::*`, which carries its
+// own `test` and shadows the built-in attribute — `#[test]` then expands recursively.
+use super::{
+    AssetsScope, assets_columns, market_sell_core_is_authorized, resolve_bottom_wallet_core,
+};
+use crate::panels::assets::balances::CoreAgg;
+use crate::panels::assets::columns::AssetCol;
+use moon_core::config::TotalMode;
+use moon_core::session::{BalanceState, CoreId};
+
+/// A deleted cached core must yield to the first listed core, while a filtered-out Classic pick
+/// remains authoritative. Restoring the unconditional cached-key read would keep the header and
+/// refresh action on a dead core; checking only listed aggregates would mislabel retained wallets.
+#[test]
+fn wallet_core_falls_back_when_the_remembered_core_is_gone() {
+    let listed = [core_agg(2), core_agg(3)];
+    let scope = vec![
+        (1, "Retained".to_string()),
+        (2, "First listed".to_string()),
+        (3, "Other".to_string()),
+    ];
+
+    assert_eq!(
+        resolve_bottom_wallet_core(Some(1), &listed, &scope),
+        Some(1),
+        "a known Classic core stays selected even when its row is filtered out"
+    );
+
+    let after_removal = &scope[1..];
+    assert_eq!(
+        resolve_bottom_wallet_core(Some(1), &listed, after_removal),
+        Some(2),
+        "once core 1 is gone, the first listed core takes over"
+    );
+    assert_eq!(
+        resolve_bottom_wallet_core(Some(9), &listed, &scope),
+        Some(2),
+        "a cached id absent from both lookups is not a known core"
+    );
+    assert_eq!(resolve_bottom_wallet_core(None, &listed, &scope), Some(2));
+    assert_eq!(resolve_bottom_wallet_core(Some(1), &[], &[]), None);
+}
+
+/// Build the minimal aggregate needed to exercise wallet-core resolution.
+fn core_agg(id: CoreId) -> CoreAgg {
+    CoreAgg {
+        id,
+        name: format!("Core {id}"),
+        free: 0.0,
+        total: 0.0,
+        state: BalanceState::Awaiting,
+        merge: None,
+        mode: TotalMode::Auto,
+    }
+}
+
+/// Pins `.no_grow()` on the actions column of
+/// `panels/assets/table.rs::assets_columns`. The plausible edit: someone adds or reorders a
+/// column and rewrites the builder without carrying the call over. The title-less
+/// button column would rejoin the auto-width pool, claim a share of every viewport wider than
+/// the column sum, and visibly push coin/qty/value apart again — the spread this pins shut.
+#[test]
+fn the_title_less_actions_column_never_stretches() {
+    let _locale = crate::test_locale::force("en");
+    let columns = assets_columns(&AssetCol::ALL);
+    let actions = columns
+        .iter()
+        .find(|c| c.key == "actions")
+        .expect("the Assets table must offer an actions column");
+
+    assert!(
+        actions.no_grow,
+        "the actions column holds two fixed-width buttons and no title, so it must stay out \
+         of the auto-width pool"
+    );
+    assert!(
+        actions.title.is_empty(),
+        "the button column carries no header caption; its name exists only in the field selector"
+    );
+}
+
+/// The table renders exactly the chosen fields, in canonical order, with nothing appended.
+///
+/// The plausible edit: restoring the old unconditional `push` of the action column after it became
+/// a selectable field. The row builder emits one cell per VISIBLE field, so an extra column would
+/// leave the table with more columns than cells.
+#[test]
+fn the_columns_follow_the_selected_fields_exactly() {
+    let _locale = crate::test_locale::force("en");
+    let columns = assets_columns(&[AssetCol::Coin, AssetCol::Pnl]);
+    let keys: Vec<&str> = columns.iter().map(|c| c.key.as_ref()).collect();
+    assert_eq!(keys, vec!["coin", "pnl"]);
+}
+
+/// `table.rs:market_sell_core_is_authorized` must reject a group dialog after navigation removes
+/// its captured core, while the explicitly global Assets window keeps its prior authority.
+///
+/// Mutation: treat every confirmation as global or test only whether the current scope is nonempty.
+/// The stale dialog could then sell on core 7 while Auto shows core 9.
+#[test]
+fn stale_market_sell_dialog_cannot_target_the_previous_auto_core() {
+    let group = AssetsScope::Group("desk".to_string());
+    let global = AssetsScope::All;
+
+    assert!(market_sell_core_is_authorized(&group, Some(&[7]), 7));
+    assert!(!market_sell_core_is_authorized(&group, Some(&[9]), 7));
+    assert!(!market_sell_core_is_authorized(&group, None, 7));
+    assert!(market_sell_core_is_authorized(&global, None, 7));
+}
+
+/// The Market Sell Yes callback must re-read and validate effective scope before either command.
+///
+/// Mutation: bypass the helper in the dialog callback. The pure decision test remains green, but
+/// this wiring assertion reddens before a stale confirmation can submit the sell.
+#[test]
+fn market_sell_yes_revalidates_scope_before_dispatch() {
+    let source = include_str!("../table.rs");
+    let callback = source
+        .split_once("MoonButton::new(\"assets-msell-yes\")")
+        .expect("Market Sell Yes callback must exist")
+        .1;
+    let scope_read = callback
+        .find("let effective_scope = this.effective_scope(b);")
+        .expect("Yes must re-read current effective scope");
+    let authority = callback
+        .find("market_sell_core_is_authorized(")
+        .expect("Yes must validate the captured core");
+    // Matched WITHOUT the `b.session` prefix: rustfmt breaks a deeply indented call across lines,
+    // and this test pins dispatch ORDER, not the receiver's formatting.
+    let position = callback
+        .find(".market_sell_position(")
+        .expect("position sell command must remain reachable");
+    let token = callback
+        .find(".market_sell_token(")
+        .expect("token sell command must remain reachable");
+
+    assert!(scope_read < authority && authority < position && authority < token);
+}
+
+/// A spot sale must send a live price it read at dispatch, never a zero and never the rendered one.
+///
+/// Mutation: go back to `price=0`, or carry `e.row.price` into the confirmation. The zero is what
+/// made the core invent `quantity=499.99999` for a 0.005 BTC holding, and a wallet-derived row
+/// prices in USDT rather than in the market's quote (2026-09-03).
+#[test]
+fn a_spot_market_sell_reads_a_live_price_before_dispatch() {
+    let source = include_str!("../table.rs");
+    let callback = source
+        .split_once("MoonButton::new(\"assets-msell-yes\")")
+        .expect("Market Sell Yes callback must exist")
+        .1;
+    let live = callback
+        .find(".latest_price(core, &market_c)")
+        .expect("Yes must re-read the live quote price");
+    let token = callback
+        .find(".market_sell_token(")
+        .expect("token sell command must remain reachable");
+
+    assert!(live < token, "the live price must be read before dispatch");
+    let call = &callback[token..];
+    assert!(
+        call.contains("qty, price)") || call.contains("qty,\n") && call.contains("price,"),
+        "the token sale must carry the held quantity and the freshly read price"
+    );
+}
+
+/// The Order button is Moonbot's row button, forked on the row the way the exe forks on the
+/// engine (#615): a POSITION row dispatches the LIMIT close of the whole position, a SPOT holding
+/// opens the order window in SELL mode.
+///
+/// Mutation A: the stub comes back — a button that logs and sends nothing, which the user reads as
+/// "the command does not arrive" and presses again. Mutation B: `market_sell_position` is reused,
+/// which fills at market instead of leaving a limit where the price is now. Mutation C: the spot
+/// fork is dropped, and a holding without a position sends a close-position command the core has
+/// nothing to act on.
+#[test]
+fn the_order_button_limit_closes_a_position_and_opens_the_sell_window_on_spot() {
+    let source = include_str!("../table.rs");
+    let button = source
+        .split_once("MoonButton::new(order_id)")
+        .expect("the Order button must exist")
+        .1;
+    let handler = button
+        .split_once(".on_click(")
+        .expect("the Order button must have a click handler")
+        .1;
+    let handler = handler
+        .split_once(".render()")
+        .expect("the handler ends before render")
+        .0;
+
+    let spot = handler
+        .find("if let Some(holding) = spot_qty {")
+        .expect("the spot fork must key on the holding quantity");
+    let window = handler
+        .find("super::spot_order::open_spot_order(")
+        .expect("a spot holding opens the sell window");
+    let close = handler
+        .find(".limit_close_position(core, market.clone())")
+        .expect("a position sends the limit close of the whole position");
+    assert!(
+        spot < window && window < close,
+        "the spot fork returns before the position command"
+    );
+    assert!(
+        !handler.contains("market_sell_position") && !handler.contains("(stub)"),
+        "Order is neither the market close nor a placeholder"
+    );
+    assert!(
+        handler.contains("push_notification("),
+        "the position press must answer with a toast; the order itself lands in another panel"
+    );
+}

@@ -1,0 +1,139 @@
+[package]
+name = "moon-core"
+version = "0.1.0"
+edition = "2021"
+description = "MoonTerminal backend core — feed/session/market/config/db, UI-agnostic. Делится между egui-оболочкой и будущей GPUI-оболочкой."
+
+[lib]
+name = "moon_core"
+path = "src/lib.rs"
+
+[features]
+default = ["desktop"]
+# The OS keyring behind `servers.enc`'s machine slot (config/crypto/machine.rs). A desktop
+# terminal needs it; the headless station does not — it takes core keys from its own
+# credentials — and on Linux the keyring backend links D-Bus, which a static server build
+# cannot carry. Without it the machine slot is absent and `servers.enc` opens by password only.
+desktop = ["dep:keyring"]
+# Explicit debug/test bridge for the terminal debug button. Default builds must
+# not enable MoonProto diagnostics; see tests/moonproto_feature_guard.rs.
+moonproto-diagnostics = ["moonproto/diagnostics"]
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+schemars = "1"
+# Display identity persisted alongside window geometry; `serde` so it round-trips
+# through the config files as a plain string.
+uuid = { version = "1", features = ["serde"] }
+sha2 = "0.10"
+toml = "0.8"
+anyhow = "1"
+log = "0.4"
+# Format-preserving TOML, used only by diagnostics/upgrade.rs to append switches a new release
+# added to a `diagnostics.toml` the user already edited. A serde round-trip would delete every
+# comment in that file, and the comments are its content. Already in the tree as `toml`'s own
+# dependency, so this direct edge adds no crate and no build time.
+toml_edit = "0.22"
+
+# Full non-Turkic Unicode case folding for literal strategy-name masks in Reports.
+unicode-casefold = "0.2"
+
+# Application-wide display-time conversion. Unix timestamps remain UTC at storage/protocol
+# boundaries; chrono-tz supplies historical IANA transitions for user-selected civil time.
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+chrono-tz = "0.10"
+# The machine's OWN zone, for values that arrive on the client's wall clock rather than in UTC;
+# see `util::time::local_utc_offset_ms`. Deliberately not chrono's `clock` feature: its `Local`
+# panics when the Windows zone API declines, and this is read from the chart update path.
+iana-time-zone = "0.1"
+
+# The TeeLogger wrapper (applog.rs) delegates to env_logger and is installed in main.
+env_logger = "0.11"
+# The filter env_logger itself parses `RUST_LOG` with, taken directly because TeeLogger now owns
+# the gate: env_logger's own Logger fixes its filter at build time and the logger can only be
+# installed once, so a runtime-swappable filter cannot come from it. Already in the tree as
+# env_logger's own dependency, so this direct edge adds no crate and no build time.
+env_filter = "2"
+
+# Language based on the system locale (config/lang.rs::from_system).
+sys-locale = "0.3"
+
+# Resolves platform-specific data directories for config/paths.rs.
+dirs = "6"
+
+# CPU/RAM metrics (metrics.rs).
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+
+# Encrypted configuration: AES-256-GCM, with the file key wrapped by one slot per machine
+# (OS keyring) plus an optional password slot (config/crypto/).
+# keyring v3 has no default platform features: without an explicit Linux backend, Linux
+# uses mock storage in process memory, and servers.enc cannot be read even by the next
+# application run.
+aes-gcm = "0.10"
+
+# Password-derived key slot for servers.enc (config/crypto/kdf.rs). Argon2id is memory-hard,
+# which is the property that matters here: the file travels, so an attacker holding a copy gets
+# unlimited offline attempts against whatever the user typed.
+argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
+keyring = { version = "3", optional = true, features = ["windows-native", "apple-native", "linux-native-sync-persistent", "crypto-rust"] }
+getrandom = "0.2"
+base64 = "0.22"
+zeroize = "1"
+
+# SoA tick/order-book instances (data/, formerly chart/data) with a Pod layout for the GPU.
+bytemuck = { version = "1", features = ["derive"] }
+
+# Local reports database (db/).
+rusqlite = { version = "0.41.1", features = ["bundled", "hooks", "trace", "functions"] }
+
+# Public historical spot candles used to value mixed report quote currencies in USDT. The
+# synchronous client lives on a dedicated worker thread, never on a UI or feed thread.
+ureq = { version = "3", features = ["json"] }
+
+# Loopback Mini App HTTP server (`telegram/web.rs`). Synchronous MIT HTTP/1 over httparse,
+# with no Tokio edge. Phase 2 binds it; the direct edge is frozen here so those branches
+# do not race the manifest. Pre-1.0 API risk is accepted and confined behind telegram::web.
+touche = { version = "0.0.15", default-features = false, features = ["server"] }
+
+# Telegram WebApp `initData` HMAC (`telegram/init_data.rs`). SHA-256 is already a direct
+# dependency; this crate supplies the HMAC construction only.
+hmac = "0.12"
+
+# Restart fan-out of the tuner's threshold search (db/tuner/threshold_search/). Already in the
+# tree transitively through sysinfo, so this direct edge adds no crate and no build time.
+rayon = "1.12"
+
+# Importing MoonBot settings from the MBSC7 buffer (config/moonbot_import/): gzip
+# decompression of the payload and CRC32 of the compressed bytes. Both are already in the
+# dependency tree transitively.
+flate2 = "1"
+# Binance daily archive reader: pure-Rust deflate decompression.
+zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2"] }
+crc32fast = "1"
+
+# Connection to the Moonbot core (feed/live/mod.rs), the only module that knows the transport.
+moonproto = { git = "https://github.com/Moonbot-Tech/MoonProtoBeta" }
+
+# NautilusTrader v2 QUIC bridge client (feed/nautilus/mod.rs).
+nautilus-moon-proto = { path = "../../../proto/nautilus-moon-proto" }
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "net", "macros"] }
+
+[target.'cfg(windows)'.dependencies]
+# Performance: the GPU-engine PDH query (metrics.rs). Threading + Foundation:
+# GetProcessHandleCount / GetGuiResources for the resource watch (metrics/resource_watch.rs).
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Performance",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(unix)'.dependencies]
+# Descriptor count on Exhausted log lines: `fcntl(F_GETFD)` is a kernel query
+# that allocates no descriptor, so the probe still answers at the open-file cliff.
+libc = "0.2"
+
+[lints]
+workspace = true

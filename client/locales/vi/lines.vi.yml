@@ -1,0 +1,48 @@
+# Lines tab of the Settings window (order-line styling, orders.toml).
+# rust-i18n `_version: 1` format: one language per file, flat dotted keys. Interpolation: %{var}.
+_version: 1
+
+# Line names (Order lines, Buy/Sell/Stop/Trailing/Take Profit/VStop/Pending cond/
+# Liquidation) are trading terms and intentionally remain untranslated: lines.rs keeps them as
+# English literals. This file contains only attributes and shared labels.
+lines.dashed: "nét đứt"
+lines.knots: "nút"
+lines.cross_size: "cỡ chữ thập"
+lines.cross_thickness: "độ dày chữ thập"
+lines.path_title: "Vết đổi giá (đường)"
+lines.path_line_color: "theo màu của đường"
+lines.path_alpha: "độ trong"
+lines.path_hint: "Các bước giá lệnh đã được dời — do core gửi hoặc dựng lại tại đây. Đoạn tự dời của Stop luôn được vẽ."
+lines.active_alpha: "Độ trong lệnh đang mở"
+lines.pending_dashed: "Lệnh chờ: đường vào lệnh nét đứt"
+lines.position_age: "Thời gian giữ vị thế trên đường vào lệnh"
+lines.position_age.hint: "ở mỗi lệnh đang giữ vị thế, cạnh [N] của lệnh"
+lines.max_closed: "Số lệnh đã đóng tối đa trên biểu đồ"
+
+# Settings redesign (phases 3-5)
+lines.name.buy_long: "Vào Long"
+lines.name.buy_short: "Vào Short"
+lines.name.sell_long: "Thoát Long"
+lines.name.sell_short: "Thoát Short"
+lines.name.stop: "Dừng lỗ"
+lines.name.trailing: "Trailing"
+lines.name.take_profit: "Chốt lời"
+lines.name.vstop: "VStop"
+lines.name.pending: "Chờ khớp"
+lines.name.liquidation: "Thanh lý"
+lines.col.line: "Đường"
+lines.col.sample: "Kiểu"
+lines.col.width: "Độ dày"
+lines.col.dash: "Nét đứt"
+lines.col.crosses: "Dấu chéo"
+lines.all.title: "Cho mọi đường"
+lines.note.after_entry: "Dừng lỗ, trailing và thanh lý chỉ hiện trên biểu đồ sau khi lệnh vào được khớp."
+lines.not_filled: "Chưa khớp"
+lines.cross_at_start: "ở đầu"
+lines.cross_at_end: "ở cuối"
+lines.closed_alpha: "Độ đậm của lệnh đã đóng"
+lines.closed_alpha.hint: "Lệnh đã hủy và đã khớp."
+lines.max_closed.short: "Lệnh đã đóng trên biểu đồ, tối đa"
+lines.path.hint_short: "Các bậc mà lệnh đã dịch chuyển."
+lines.draw: "Vẽ"
+lines.take_profit.draw_hint: "khi trailing của lệnh đang bật, ở cả hai giao diện"

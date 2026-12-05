@@ -1,0 +1,12 @@
+[package]
+name = "nautilus-moon-proto"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Zero-dependency binary wire protocol between NautilusTrader bridge (VPS) and MoonTerminal (GPU client)"
+
+[dependencies]
+blake3 = "1"
+rkyv = { version = "0.8", default-features = false, features = ["alloc", "bytecheck"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

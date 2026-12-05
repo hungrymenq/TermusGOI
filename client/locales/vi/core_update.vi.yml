@@ -1,0 +1,95 @@
+# Core Status panel: per-core update-queue phase badges/tooltips and the fleet-wide footer
+# counters. Separate from `update.yml`, which is the TERMINAL's own self-update namespace.
+_version: 1
+
+# --- Per-core phase, shown as a badge beside the reported build and as its hover text ---
+core_update.phase.queued: "Trong hàng"
+core_update.phase.held: "Đang giữ — làn bận"
+core_update.phase.sent: "Đã gửi lệnh"
+core_update.phase.waiting: "Đang cập nhật"
+core_update.phase.verifying: "Đang kiểm bản dựng"
+core_update.phase.succeeded: "Đã cập nhật"
+core_update.phase.installed: "Đã cài"
+core_update.phase.unchanged: "Phiên bản không đổi"
+core_update.phase.other_build: "Đã cài đặt bản dựng khác: %{got} thay vì %{expected}"
+core_update.phase.failed.not_sent: "Không gửi được lệnh"
+core_update.phase.failed.never_dropped: "Core không ngắt để cập nhật"
+core_update.phase.failed.not_ready: "Không trở lại trực tuyến kịp để nhận bản cập nhật"
+core_update.phase.failed.timeout: "Không trở lại sau cập nhật — hết thời gian"
+core_update.phase.failed.gone: "Điểm cuối của core không còn xác định"
+core_update.phase.failed.abandoned: "Bỏ dở khi ứng dụng thoát"
+core_update.phase.failed.rejected: "Core từ chối tên bản dựng được yêu cầu"
+
+# --- Unverified: the update finished but the terminal could not confirm the returned build ---
+core_update.phase.unverified.unavailable: "Chưa xác minh bản dựng — không kết nối lại được"
+core_update.phase.unverified.timeout: "Chưa xác minh bản dựng — core không trở lại kịp"
+
+# --- Fleet-wide footer counters, drawn only while a campaign is active ---
+core_update.summary.updating: "đang cập nhật"
+core_update.summary.queued: "trong hàng"
+core_update.summary.failed: "lỗi"
+
+# --- Updates list (Core Status "Updates" mode): columns, empty state, target wording ---
+core_update.col.time: "Giờ"
+core_update.col.core: "Core"
+core_update.col.server: "Máy chủ"
+core_update.col.from_to: "Từ → sang"
+core_update.col.target: "Đích"
+core_update.col.outcome: "Kết quả"
+core_update.col.duration: "Thời lượng"
+core_update.list_empty: "Chưa có lịch sử cập nhật"
+core_update.target.release: "Bản phát hành"
+core_update.target.named: "Bản beta %{name}"
+# --- Hover-revealed row/server update control (shared control, controls/core_update) ---
+core_update.row.action: "Cập nhật core này lên bản phát hành"
+core_update.server.action_one: "Cập nhật %{n} core trên máy chủ này lên bản phát hành"
+core_update.server.action_few: "Cập nhật %{n} core trên máy chủ này lên bản phát hành"
+core_update.server.action_many: "Cập nhật %{n} core trên máy chủ này lên bản phát hành"
+core_update.retry: "Thử cập nhật lại"
+core_update.skipped_offline: "%{n} ngoại tuyến"
+core_update.skipped_already_one: "%{n} đang cập nhật"
+core_update.skipped_already_few: "%{n} đang cập nhật"
+core_update.skipped_already_many: "%{n} đang cập nhật"
+# A release press replaces a lettered (test) build; builds lists the distinct letters.
+core_update.release_replaces_test_one: "%{n} core đang chạy bản thử nghiệm %{builds} — bản phát hành sẽ thay thế nó"
+core_update.release_replaces_test_few: "%{n} core đang chạy bản thử nghiệm %{builds} — bản phát hành sẽ thay thế nó"
+core_update.release_replaces_test_many: "%{n} core đang chạy bản thử nghiệm %{builds} — bản phát hành sẽ thay thế nó"
+# A press that queued nothing at all; reasons joins the skipped_* phrases above.
+core_update.notice.none: "Không có gì được xếp hàng: %{reasons}."
+# --- Footer fleet-wide bulk actions and their single shared confirm ---
+core_update.fleet.all: "Cập nhật tất cả lên bản phát hành"
+core_update.fleet.behind_none: "Không core nào ở đây báo bản cũ hơn bản mới nhất đang thấy, và terminal không thấy các bản phát hành Moonbot."
+core_update.fleet.selected: "Cập nhật đã chọn lên bản phát hành (%{n})"
+core_update.fleet.named: "Tới một bản dựng…"
+core_update.confirm.title: "Cập nhật core"
+# The question is composed: cores and servers are the counted phrases below.
+core_update.confirm.cores_one: "%{n} core"
+core_update.confirm.cores_few: "%{n} core"
+core_update.confirm.cores_many: "%{n} core"
+core_update.confirm.servers_one: "trên %{n} máy chủ"
+core_update.confirm.servers_few: "trên %{n} máy chủ"
+core_update.confirm.servers_many: "trên %{n} máy chủ"
+core_update.confirm.q_release: "Cập nhật %{cores} %{servers} lên bản phát hành?"
+core_update.confirm.q_named: "Cập nhật %{cores} %{servers} lên bản dựng ghi bên dưới?"
+core_update.confirm.lanes: "Cập nhật chạy song song giữa các máy chủ — không quá một core mỗi lần trên mỗi máy chủ."
+core_update.confirm.release_what: "Mỗi core tải gói phát hành của nó — không phải bản dựng mới nhất trên trang này, cũng không phải bản thử nghiệm. Terminal không thấy số hiệu bản phát hành."
+# --- Row context menu: the ordinary release update, and the named beta/test build one level
+# deeper (a free-text prompt -- MoonProto has no list of available builds to offer) ---
+core_update.menu.release: "Cập nhật lên bản phát hành"
+core_update.menu.named: "Cập nhật lên phiên bản đặt tên…"
+core_update.menu.named_prompt: "Tên bản dựng cho %{core}:"
+core_update.menu.release_n_one: "Cập nhật %{n} core lên bản phát hành"
+core_update.menu.release_n_few: "Cập nhật %{n} core lên bản phát hành"
+core_update.menu.release_n_many: "Cập nhật %{n} core lên bản phát hành"
+core_update.menu.named_n_one: "Cập nhật %{n} core lên phiên bản đặt tên…"
+core_update.menu.named_n_few: "Cập nhật %{n} core lên phiên bản đặt tên…"
+core_update.menu.named_n_many: "Cập nhật %{n} core lên phiên bản đặt tên…"
+core_update.menu.named_prompt_n_one: "Tên bản dựng cho %{n} core:"
+core_update.menu.named_prompt_n_few: "Tên bản dựng cho %{n} core:"
+core_update.menu.named_prompt_n_many: "Tên bản dựng cho %{n} core:"
+core_update.confirm.named_prompt: "Tên bản dựng:"
+# The placeholder is the bare example name; the hint under the field spells out every form.
+core_update.menu.named_ph: "MoonBot-F8"
+core_update.menu.named_hint: "Dùng được bất kỳ dạng nào trong ba dạng:"
+core_update.menu.named_hint_all: "%{all} ở đây không thêm core: chỉ các core trong cửa sổ này được cập nhật."
+core_update.menu.unavailable: "Không dùng được — core chưa sẵn sàng hoặc đang cập nhật"

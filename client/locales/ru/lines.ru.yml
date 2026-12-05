@@ -1,0 +1,48 @@
+# Lines tab of the Settings window (order-line styling, orders.toml).
+# rust-i18n `_version: 1` format: one language per file, flat dotted keys. Interpolation: %{var}.
+_version: 1
+
+# Line names (Order lines, Buy/Sell/Stop/Trailing/Take Profit/VStop/Pending cond/
+# Liquidation) are trading terms and intentionally remain untranslated: lines.rs keeps them as
+# English literals. This file contains only attributes and shared labels.
+lines.dashed: "пунктир"
+lines.knots: "узлы"
+lines.cross_size: "размер креста"
+lines.cross_thickness: "толщина креста"
+lines.path_title: "История переносов (путь / змейка)"
+lines.path_line_color: "цветом своей линии"
+lines.path_alpha: "непрозрачность"
+lines.path_hint: "Ступеньки переносов цены ордера — и присланные ядром, и собранные терминалом. Отрезок переноса стопа рисуется всегда."
+lines.active_alpha: "Непрозрачность активных"
+lines.pending_dashed: "Отлож. ордер: пунктир входа"
+lines.position_age: "Время в позиции на линии входа"
+lines.position_age.hint: "у каждого ордера с позицией, рядом с его [N]"
+lines.max_closed: "Макс. закрытых ордеров на графике"
+
+# Settings redesign (phases 3-5)
+lines.name.buy_long: "Вход Long"
+lines.name.buy_short: "Вход Short"
+lines.name.sell_long: "Выход Long"
+lines.name.sell_short: "Выход Short"
+lines.name.stop: "Стоп"
+lines.name.trailing: "Трейлинг"
+lines.name.take_profit: "Тейк-профит"
+lines.name.vstop: "VStop"
+lines.name.pending: "Отложенный"
+lines.name.liquidation: "Ликвидация"
+lines.col.line: "Линия"
+lines.col.sample: "Вид"
+lines.col.width: "Толщина"
+lines.col.dash: "Пунктир"
+lines.col.crosses: "Кресты"
+lines.all.title: "Для всех линий"
+lines.note.after_entry: "Стоп, трейлинг и ликвидация появляются на графике только после исполнения входа."
+lines.not_filled: "Ещё не исполнен"
+lines.cross_at_start: "в начале"
+lines.cross_at_end: "в конце"
+lines.closed_alpha: "Непрозрачность закрытых"
+lines.closed_alpha.hint: "Отменённые и исполненные ордера."
+lines.max_closed.short: "Закрытых на графике, не больше"
+lines.path.hint_short: "Ступеньки, по которым двигался ордер."
+lines.draw: "Рисовать"
+lines.take_profit.draw_hint: "пока у ордера включён трейлинг, в обеих темах"

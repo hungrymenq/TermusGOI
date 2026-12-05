@@ -1,0 +1,3107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Интерактивный тур по MoonTerminal: карта главного окна, быстрый старт, панели дока, отдельные окна и горячие клавиши.">
+<meta name="color-scheme" content="dark light">
+<title>MoonTerminal Tour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+
+<style>
+/* ============================================================
+   Палитра — дословно из MoonUI/crates/moon-ui-components/themes/moon-terminal.toml
+   [light.palette] на :root, [dark.palette] в переопределениях.
+   ============================================================ */
+/* GENERATED from MoonUI's moon-terminal theme — see tools/tour/. */
+:root{
+  --shell:#f3f5f7;
+  --shell-high:#fafbfc;
+  --surface:#ffffff;
+  --panel:#f8fafc;
+  --chrome:#f5f7fa;
+  --tabbar:#f2f5f8;
+  --panel-head:#f5f7fa;
+  --gutter:#eef2f6;
+  --chart-bg:#ffffff;
+  --card:#ffffff;
+  --row-alt:#fcfdfe;
+  --head-row:#f3f6f8;
+  --border:#d5dbe1;
+  --border-soft:#e1e5ea;
+  --border-hover:#b8c2cc;
+  --row-line:#eceff2;
+  --text:#17202a;
+  --text-soft:#4b5865;
+  --text-muted:#768391;
+  --text-faint:#98a3ae;
+  --green:#178a57;
+  --green-text:#0e6e45;
+  --red:#d2483f;
+  --red-text:#b7352f;
+  --orange:#d18a2b;
+  --amber:#b97824;
+  --blue:#2b6f9e;
+  --yellow:#b8860b;
+  --accent:#009dff;
+  --accent-fg:#0a3f68;
+  --on-accent:#ffffff;
+  --accent-tint:rgba(0,157,255,0.08);
+  --sel-ring:rgba(0,157,255,0.55);
+  --k:1.34;
+  --h-header:calc(32px * var(--k));
+  --h-toolbar:calc(32px * var(--k));
+  --h-status:calc(22px * var(--k));
+  --h-docktab:calc(26px * var(--k));
+  --h-thead:calc(26px * var(--k));
+  --h-row:calc(25px * var(--k));
+  --r-btn:4px;
+  --r-box:8px;
+  --ui:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,'Cascadia Mono','Consolas',monospace;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --shell:#131416;
+    --shell-high:#1a1c1f;
+    --surface:#16181b;
+    --panel:#20232a;
+    --chrome:#1a1c1f;
+    --tabbar:#1a1c1f;
+    --panel-head:#22252b;
+    --gutter:#0f1012;
+    --chart-bg:#16181b;
+    --card:#1a1c1f;
+    --row-alt:#1a1c1f;
+    --head-row:#20232a;
+    --border:#2a2d31;
+    --border-soft:#2a2d31;
+    --border-hover:#343840;
+    --row-line:#2a2d31;
+    --text:#e8e4dc;
+    --text-soft:#97928a;
+    --text-muted:#7d7669;
+    --text-faint:#7d7669;
+    --green:#1e8c5b;
+    --green-text:#1e8c5b;
+    --red:#e5484d;
+    --red-text:#e5484d;
+    --orange:#ff8e5a;
+    --amber:#ffb347;
+    --blue:#7fc9ff;
+    --yellow:#ffd93d;
+    --accent:#ffb347;
+    --accent-fg:#ffcf94;
+    --on-accent:#ffffff;
+    --accent-tint:rgba(255,179,71,0.11);
+    --sel-ring:rgba(255,179,71,0.6);
+  }
+}
+:root[data-theme="dark"]{
+  --shell:#131416;
+  --shell-high:#1a1c1f;
+  --surface:#16181b;
+  --panel:#20232a;
+  --chrome:#1a1c1f;
+  --tabbar:#1a1c1f;
+  --panel-head:#22252b;
+  --gutter:#0f1012;
+  --chart-bg:#16181b;
+  --card:#1a1c1f;
+  --row-alt:#1a1c1f;
+  --head-row:#20232a;
+  --border:#2a2d31;
+  --border-soft:#2a2d31;
+  --border-hover:#343840;
+  --row-line:#2a2d31;
+  --text:#e8e4dc;
+  --text-soft:#97928a;
+  --text-muted:#7d7669;
+  --text-faint:#7d7669;
+  --green:#1e8c5b;
+  --green-text:#1e8c5b;
+  --red:#e5484d;
+  --red-text:#e5484d;
+  --orange:#ff8e5a;
+  --amber:#ffb347;
+  --blue:#7fc9ff;
+  --yellow:#ffd93d;
+  --accent:#ffb347;
+  --accent-fg:#ffcf94;
+  --on-accent:#ffffff;
+  --accent-tint:rgba(255,179,71,0.11);
+  --sel-ring:rgba(255,179,71,0.6);
+}
+@media(max-width:1600px){:root{--k:1.2}}
+@media(max-width:1400px){:root{--k:1.08}}
+@media(max-width:1150px){:root{--k:0.98}}
+@media(max-width:900px){:root{--k:0.9}}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--shell); color:var(--text);
+  font-family:var(--ui); font-size:15px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1620px;margin:0 auto;padding:0 28px}
+
+/* ---------- шапка страницы ---------- */
+.top{
+  position:sticky;top:0;z-index:50;background:var(--chrome);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:16px;
+  padding:10px 24px;flex-wrap:wrap;
+}
+.mark{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.015em;font-size:16px}
+.moon{width:18px;height:18px;flex:none}
+.top .spacer{flex:1 1 auto;min-width:8px}
+.kb-link{font:600 12px/1 var(--mono);color:var(--accent-fg);text-decoration:none;white-space:nowrap}
+.kb-link:hover{text-decoration:underline}
+.seg{display:flex;border:1px solid var(--border);border-radius:var(--r-btn);overflow:hidden}
+.seg button{
+  appearance:none;border:0;background:transparent;color:var(--text-soft);
+  font:600 12px/1 var(--ui);letter-spacing:.04em;padding:8px 13px;cursor:pointer;
+}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.seg button:focus-visible{outline:2px solid var(--sel-ring);outline-offset:-2px}
+
+/* ---------- титул ---------- */
+.hero{
+  padding:56px 0 34px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px
+}
+.hero h1{
+  margin:0;font-size:clamp(32px,4.4vw,52px);line-height:1.02;
+  letter-spacing:-.03em;font-weight:700;text-wrap:balance;max-width:20ch
+}
+.hero p{margin:0;max-width:70ch;color:var(--text-soft);font-size:16px}
+.hero .accent{color:var(--accent)}
+.stats{
+  align-self:stretch;display:flex;justify-content:center;gap:44px;flex-wrap:wrap;
+  margin-top:12px;padding-top:24px;border-top:1px solid var(--border-soft);text-align:left
+}
+.stat{display:flex;flex-direction:column;gap:3px}
+.stat b{font:600 26px/1 var(--mono);letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.stat span{font:500 11px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)}
+
+/* ---------- секции ---------- */
+section{padding:52px 0;border-top:1px solid var(--border-soft)}
+.shead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 8px}
+.snum{font:600 11px/1 var(--mono);color:var(--accent);letter-spacing:.12em}
+h2{margin:0;font-size:clamp(22px,3vw,30px);letter-spacing:-.02em;font-weight:650;text-wrap:balance}
+.slead{margin:0 0 28px;color:var(--text-soft);max-width:64ch}
+
+/* ============================================================
+   РЕПЛИКА ОКНА
+   ============================================================ */
+.tourgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+
+.app{
+  border:1px solid var(--border);border-radius:var(--r-box);overflow:hidden;
+  background:var(--shell);font-family:var(--ui);
+  font-size:calc(12px * var(--k) * .78);
+  box-shadow:0 18px 48px -24px rgba(0,0,0,.55);
+}
+.z{position:relative;cursor:pointer;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.z::after{
+  content:"";position:absolute;inset:0;border-radius:3px;
+  outline:1.5px solid transparent;transition:outline-color .13s,background-color .13s;pointer-events:none
+}
+/* наведение на окно проявляет границы кликабельных зон — до этого реплика чистая */
+.app:hover .z::after{outline-color:var(--border-hover)}
+.z:hover::after{outline-color:var(--accent-fg);background:var(--accent-tint)}
+.z[aria-current="true"]::after{outline-color:var(--accent);background:var(--accent-tint)}
+.z:focus-visible{outline:none}
+.z:focus-visible::after{outline-color:var(--accent);outline-width:2px}
+.zn{
+  position:absolute;top:1px;left:1px;z-index:3;
+  min-width:16px;height:16px;padding:0 4px;border-radius:8px;
+  background:var(--accent);color:var(--on-accent);
+  font:600 10px/16px var(--mono);text-align:center;
+  box-shadow:0 0 0 2px var(--shell);
+  opacity:0;transform:scale(.7);transition:opacity .13s,transform .13s;pointer-events:none
+}
+.app.reveal .zn,.z:hover .zn,.z[aria-current="true"] .zn{opacity:1;transform:scale(1)}
+/* в режиме «все номера» реплика приглушается — читаем карту, не интерфейс */
+.app.reveal .z::after{outline-color:var(--border-hover)}
+
+.maphead{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:0 0 22px}
+.maphead .slead{margin:0}
+.toggle{
+  appearance:none;cursor:pointer;
+  border:1px solid var(--border);border-radius:var(--r-btn);background:transparent;
+  color:var(--text-soft);font:600 11px/1 var(--mono);letter-spacing:.06em;padding:8px 12px
+}
+.toggle[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.toggle:focus-visible{outline:2px solid var(--sel-ring);outline-offset:2px}
+.map-controls{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.maphead .slead{flex:1 1 28ch;min-width:0}
+.mode-switch{flex:none}
+.mode-switch .mode-opt{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  padding:8px 13px;cursor:pointer;font:600 12px/1 var(--ui);letter-spacing:.04em;
+  color:var(--text-soft);user-select:none
+}
+.mode-switch .mode-opt + .mode-opt{border-left:1px solid var(--border)}
+.mode-switch .tour-mode-input{
+  position:absolute;inline-size:1px;block-size:1px;overflow:hidden;
+  clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;padding:0;margin:0
+}
+.mode-switch .mode-opt:has(.tour-mode-input:checked){background:var(--accent);color:var(--on-accent)}
+.mode-switch .mode-opt:has(.tour-mode-input:focus-visible){outline:2px solid var(--sel-ring);outline-offset:-2px}
+
+@keyframes map-in{
+  from{opacity:0;transform:translateX(14px)}
+  to{opacity:1;transform:none}
+}
+.mapstage{display:grid}
+.app-map{grid-area:1/1}
+.app-map[data-mode="classic"]{display:none}
+body:has(#mode-auto:checked) .app-map[data-mode="auto"]{display:block;animation:map-in .32s ease}
+body:has(#mode-auto:checked) .app-map[data-mode="classic"]{display:none}
+body:has(#mode-classic:checked) .app-map[data-mode="classic"]{display:block;animation:map-in .32s ease}
+body:has(#mode-classic:checked) .app-map[data-mode="auto"]{display:none}
+body:has(#mode-auto:checked) [data-mode-lead="classic"],
+body:has(#mode-classic:checked) [data-mode-lead="auto"]{display:none}
+.ns-maps{padding:18px 0 8px;color:var(--text-soft)}
+.ns-maps h3{margin:18px 0 8px;font-size:16px}
+.ns-maps ol{margin:0;padding-left:1.3em}
+.ns-maps li{margin:0 0 8px}
+
+.sw.on{background:var(--accent)}
+.sw.on::after{left:auto;right:1px;background:var(--on-accent)}
+.pill.is-pinned{opacity:.92}
+.dot.accent{background:var(--accent)}
+.dot.warn{background:var(--amber)}
+.dot.muted{background:var(--text-faint)}
+
+.auto-mid{min-height:calc(248px * var(--k))}
+.auto-rail{
+  width:calc(148px * var(--k));flex:none;background:var(--gutter);
+  border-right:1px solid var(--border-hover);display:flex;flex-direction:column;min-width:0
+}
+.rail-summary,.rail-overview,.rail-cores{
+  width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left
+}
+.rail-summary{
+  flex:none;padding:calc(7px * var(--k)) calc(8px * var(--k));
+  border-bottom:1px solid var(--border-soft);color:var(--text-soft);
+  font:600 10px/1.3 var(--mono);text-align:center
+}
+.rail-overview{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:calc(7px * var(--k)) calc(8px * var(--k));
+  border-bottom:1px solid var(--border-soft);font-weight:650
+}
+.rail-overview.sel{color:var(--accent-fg)}
+.rail-cores{flex:1 1 auto;padding:calc(4px * var(--k)) 0;display:flex;flex-direction:column;gap:0}
+.exch{
+  padding:calc(4px * var(--k)) calc(8px * var(--k));
+  font:650 10px/1.2 var(--ui);color:var(--text-muted);letter-spacing:.04em;
+  background:var(--panel);
+  border-bottom:1px solid var(--border-soft)
+}
+.core-row{
+  display:flex;align-items:center;gap:6px;padding:calc(4px * var(--k)) calc(8px * var(--k));
+  font-size:.92em
+}
+.core-row.off{color:var(--text-faint)}
+.core-row .st{margin-left:auto;font:500 9px/1 var(--mono);color:var(--text-muted)}
+.auto-dock{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.atabs{
+  height:var(--h-docktab);background:var(--tabbar);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:calc(4px * var(--k));padding:0 calc(6px * var(--k));width:100%
+}
+.ctab.pin{font-weight:700}
+.pin-sep{width:1px;height:calc(12px * var(--k));background:var(--border);margin:0 calc(4px * var(--k));flex:none}
+.auto-orders{
+  display:block;width:100%;border-top:1px solid var(--border);background:var(--surface);
+  min-height:calc(var(--h-thead) + var(--h-row) * 9)
+}
+@media(max-width:760px){
+  .auto-rail{width:calc(92px * var(--k))}
+  .rail-summary{padding-inline:calc(4px * var(--k))}
+  .rail-overview{justify-content:flex-start;padding-inline:calc(5px * var(--k))}
+  .rail-overview>span:not(.dot),.exch,.core-row .mono{
+    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+  }
+  .core-row{padding-inline:calc(5px * var(--k))}
+  .core-row .st{display:none}
+}
+
+/* — шапка окна — */
+.hdr{
+  height:var(--h-header);background:var(--chrome);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:calc(6px * var(--k));padding:0 calc(6px * var(--k))
+}
+.hdr .brand{display:flex;align-items:center;gap:6px;font-weight:700;padding:0 6px;height:100%}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;height:calc(20px * var(--k));
+  padding:0 calc(7px * var(--k));border:1px solid var(--border);border-radius:var(--r-btn);
+  background:var(--surface);white-space:nowrap
+}
+.pill.ghost{background:transparent}
+.caret{opacity:.5;font-size:.85em}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.grow{flex:1 1 auto;min-width:4px;height:100%}
+.wctl{display:flex;gap:calc(9px * var(--k));padding:0 calc(8px * var(--k));color:var(--text-muted)}
+
+/* — торговый тулбар — */
+.tb{
+  height:var(--h-toolbar);background:var(--chrome);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:calc(5px * var(--k));padding:0 calc(6px * var(--k));
+  overflow:hidden
+}
+.tb .grp{display:flex;align-items:center;gap:calc(4px * var(--k));height:100%}
+.k{
+  display:inline-flex;align-items:center;height:calc(20px * var(--k));padding:0 calc(6px * var(--k));
+  border-radius:var(--r-btn);color:var(--text-soft);white-space:nowrap
+}
+.k.on{background:var(--accent-tint);color:var(--accent-fg);border:1px solid var(--accent)}
+.k.lab{color:var(--text-muted)}
+.vr{width:1px;height:calc(16px * var(--k));background:var(--border);flex:none}
+.sw{width:calc(22px * var(--k));height:calc(11px * var(--k));border-radius:99px;background:var(--border);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:1px;left:1px;width:calc(9px * var(--k));height:calc(9px * var(--k));border-radius:50%;background:var(--text-muted)}
+
+/* — центральная зона — */
+.mid{display:flex;min-height:calc(210px * var(--k))}
+.chartcol{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:var(--chart-bg)}
+.ctabs{
+  height:var(--h-docktab);background:var(--tabbar);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:calc(4px * var(--k));padding:0 calc(6px * var(--k))
+}
+.ctab{padding:0 calc(8px * var(--k));height:100%;display:flex;align-items:center;font-weight:600}
+.ctab.sel{box-shadow:inset 0 -2px 0 var(--accent);color:var(--text)}
+.canvas{flex:1 1 auto;position:relative;display:flex;min-height:calc(180px * var(--k))}
+.plot{flex:1 1 auto;min-width:0;position:relative}
+.plot svg{position:absolute;inset:0;width:100%;height:100%}
+.book{width:calc(74px * var(--k));flex:none;position:relative;border-left:1px solid transparent}
+.book svg{position:absolute;inset:0;width:100%;height:100%}
+.rail{
+  width:calc(88px * var(--k));flex:none;background:var(--shell);border-left:1px solid var(--border);
+  padding:calc(5px * var(--k));display:flex;flex-direction:column;gap:calc(5px * var(--k))
+}
+.dcard{
+  border:1px solid var(--border);border-radius:var(--r-btn);background:var(--card);
+  padding:calc(4px * var(--k)) calc(5px * var(--k));display:flex;flex-direction:column;gap:2px
+}
+.dcard b{color:var(--amber);font-weight:600;letter-spacing:.02em}
+.dcard span{font-size:.85em;color:var(--text-muted)}
+.badge{
+  align-self:flex-start;font-size:.8em;padding:0 4px;border-radius:3px;
+  background:var(--accent-tint);color:var(--accent-fg);border:1px solid var(--border)
+}
+
+/* — нижний док — */
+.dock{border-top:1px solid var(--border);background:var(--surface)}
+.dtabs{
+  height:var(--h-docktab);background:var(--tabbar);border-bottom:1px solid var(--border);
+  display:flex;align-items:stretch;gap:calc(2px * var(--k));padding:0 calc(4px * var(--k));
+  overflow:hidden
+}
+.dtab{display:flex;align-items:center;padding:0 calc(9px * var(--k));color:var(--text-muted);white-space:nowrap}
+.dtab.sel{color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.dbody{display:grid;grid-template-columns:1fr 1fr}
+@media(max-width:760px){.dbody{grid-template-columns:1fr}.dbody>*+*{border-top:1px solid var(--border)}}
+.dpane+.dpane{border-left:1px solid var(--border)}
+.dpane{min-width:0}
+.filters{display:flex;align-items:center;gap:calc(5px * var(--k));padding:calc(5px * var(--k));flex-wrap:wrap}
+table.t{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:.92em;font-variant-numeric:tabular-nums}
+table.t th{
+  height:var(--h-thead);background:var(--head-row);color:var(--text-muted);
+  font-weight:500;text-align:right;padding:0 calc(6px * var(--k));white-space:nowrap;
+  border-bottom:1px solid var(--border)
+}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{height:var(--h-row);padding:0 calc(6px * var(--k));text-align:right;white-space:nowrap;border-bottom:1px solid var(--row-line)}
+table.t tbody tr:nth-child(even){background:var(--row-alt)}
+.buy{color:var(--green-text);font-weight:600}
+.sell{color:var(--red-text);font-weight:600}
+.neg{color:var(--red-text)}
+.on{color:var(--green-text)}
+.off{color:var(--text-faint)}
+
+/* — статус-бар — */
+.sb{
+  height:var(--h-status);background:var(--gutter);border-top:1px solid var(--border);
+  display:flex;align-items:center;gap:calc(9px * var(--k));padding:0 calc(8px * var(--k));
+  font-family:var(--mono);font-size:.9em;color:var(--text-muted);overflow:hidden;white-space:nowrap
+}
+.sb b{color:var(--green-text);font-weight:600}
+
+/* ---------- рельс объяснений ---------- */
+.explain{
+  border:1px solid var(--border);border-radius:var(--r-box);background:var(--card);
+  padding:18px 22px;display:grid;
+  grid-template-columns:132px minmax(0,1fr) minmax(180px,270px);
+  gap:8px 28px;align-items:start;min-height:104px
+}
+@media(max-width:900px){
+  .explain{grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}
+}
+.explain .tag{
+  font:600 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--text-muted);display:flex;align-items:center;gap:8px;margin:2px 0 0
+}
+.explain .tag i{
+  font-style:normal;min-width:19px;height:19px;padding:0 5px;border-radius:10px;
+  background:var(--accent);color:var(--on-accent);font-size:11px;line-height:19px;text-align:center
+}
+.explain .body{min-width:0}
+.explain h3{margin:0 0 6px;font-size:19px;letter-spacing:-.015em;font-weight:650;text-wrap:balance}
+.explain p{margin:0;color:var(--text-soft);font-size:15px;max-width:78ch}
+.explain .src{
+  margin:2px 0 0;font-family:var(--mono);font-size:11.5px;line-height:1.5;
+  color:var(--text-faint);overflow-wrap:anywhere;
+  padding-left:20px;border-left:1px solid var(--border-soft)
+}
+@media(max-width:900px){
+  .explain .src{padding:10px 0 0;border-left:0;border-top:1px solid var(--border-soft)}
+}
+.explain .src em{font-style:normal;color:var(--text-muted);display:block;margin-bottom:2px}
+.nav{display:flex;gap:6px;margin-top:10px}
+.nav button{
+  appearance:none;cursor:pointer;width:30px;height:26px;border-radius:var(--r-btn);
+  border:1px solid var(--border);background:transparent;color:var(--text-soft);
+  font:600 13px/1 var(--mono)
+}
+.nav button:hover{border-color:var(--border-hover);color:var(--text)}
+.nav button:focus-visible{outline:2px solid var(--sel-ring);outline-offset:1px}
+
+/* ---------- быстрый старт ---------- */
+.steps{display:grid;gap:2px;border:1px solid var(--border);border-radius:var(--r-box);overflow:hidden}
+.step{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;padding:20px 22px;background:var(--card)}
+.step+.step{border-top:1px solid var(--border-soft)}
+.step .n{
+  font:600 12px/26px var(--mono);width:26px;height:26px;border-radius:50%;text-align:center;
+  background:var(--accent);color:var(--on-accent)
+}
+.step h4{margin:2px 0 6px;font-size:16px;font-weight:650;letter-spacing:-.01em}
+.step p{margin:0;color:var(--text-soft);font-size:14.5px}
+.step a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-tint)}
+.step a:hover{border-bottom-color:currentColor}
+.step a:focus-visible{outline:2px solid var(--sel-ring);outline-offset:2px;border-radius:2px}
+.step code{
+  font-family:var(--mono);font-size:.88em;background:var(--accent-tint);
+  color:var(--accent-fg);padding:1px 5px;border-radius:3px
+}
+.sbody{min-width:0}
+.sbody>:not(.cmd):not(noscript){max-width:72ch}
+.sbody>*+*{margin-top:12px}
+.step h4+*{margin-top:0}
+.sgroup{
+  margin:20px 0 0;font:600 11px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--text-muted);padding-bottom:6px;border-bottom:1px solid var(--border-soft)
+}
+.subs{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.subs li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;color:var(--text-soft);font-size:14.5px}
+.subs .sn{font:600 12px/22px var(--mono);color:var(--accent)}
+.cmd{border:1px solid var(--border);border-radius:var(--r-btn);background:var(--panel);min-width:0}
+.cmd .chead{display:flex;justify-content:flex-end;padding:5px 6px;border-bottom:1px solid var(--border-soft)}
+.cmd pre{margin:0;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5}
+.cmd pre code{background:none;padding:0;color:var(--text);white-space:pre;user-select:all}
+.cmd .copy{
+  appearance:none;cursor:pointer;min-height:28px;padding:0 10px;
+  border-radius:var(--r-btn);border:1px solid var(--border);background:var(--card);
+  color:var(--text-soft);font:600 12px/1 var(--mono)
+}
+.cmd .copy:hover{border-color:var(--border-hover);color:var(--text)}
+.cmd .copy:focus-visible{outline:2px solid var(--sel-ring);outline-offset:1px}
+.crumbs,.status{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.crumbs li,.status li{
+  font-size:13px;padding:3px 9px;border-radius:var(--r-btn);border:1px solid var(--border);
+  background:var(--panel);color:var(--text)
+}
+.crumbs li+li::before,.status li+li::before{content:"→";margin:0 8px 0 -2px;color:var(--text-faint)}
+.crumbs li+li,.status li+li{margin-left:0}
+.crumbs li code{background:none;padding:0}
+.status li:first-child{color:var(--text-muted)}
+.status li:last-child{color:var(--green-text);border-color:var(--green)}
+.callout{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:baseline;
+  padding:10px 14px;border-radius:var(--r-btn);font-size:14px;color:var(--text-soft);
+  border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--accent-tint)
+}
+.callout b{font:600 11px/1.6 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-fg)}
+.callout.warn{border-left-color:var(--amber);background:color-mix(in srgb,var(--amber) 9%,transparent)}
+.callout.warn b{color:var(--amber)}
+.terms{margin:0;display:grid;gap:6px}
+.terms div{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr);gap:12px;font-size:14.5px}
+.terms dt{font-weight:650;color:var(--text)}
+.terms dd{margin:0;color:var(--text-soft)}
+@media(max-width:520px){
+  .step{gap:12px;padding:16px 14px}
+  .callout{grid-template-columns:1fr;gap:2px}
+  .terms div{grid-template-columns:1fr;gap:0}
+}
+
+/* ---------- карточки ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px;
+  border:1px solid var(--border);border-radius:var(--r-box);overflow:hidden;background:var(--border-soft)}
+.card{background:var(--card);padding:18px 20px}
+.card h4{margin:0 0 4px;font-size:15px;font-weight:650;display:flex;align-items:center;gap:8px}
+.card .key{font-family:var(--mono);font-size:10.5px;color:var(--text-faint);font-weight:400}
+.card p{margin:0;color:var(--text-soft);font-size:14px}
+
+/* ---------- хоткеи ---------- */
+.keys{border:1px solid var(--border);border-radius:var(--r-box);overflow:hidden}
+.hkg+.hkg{border-top:1px solid var(--border)}
+.hkg>summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;
+  padding:14px 18px;background:var(--head-row);
+  font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--text-soft)
+}
+.hkg>summary::-webkit-details-marker{display:none}
+/* каретка слева, поворачивается при раскрытии */
+.hkg>summary::before{
+  content:"";width:0;height:0;flex:none;
+  border-left:5px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;
+  transition:transform .15s;transform-origin:25% 50%
+}
+.hkg[open]>summary::before{transform:rotate(90deg)}
+.hkg>summary:hover{color:var(--text)}
+.hkg>summary:focus-visible{outline:2px solid var(--sel-ring);outline-offset:-2px}
+.hkg .cap{flex:1 1 auto;min-width:0}
+.hkg .cnt{
+  flex:none;font-size:10px;letter-spacing:0;color:var(--text-faint);
+  border:1px solid var(--border);border-radius:99px;padding:2px 8px
+}
+.hkg>table{border-top:1px solid var(--border)}
+table.hk{width:100%;border-collapse:collapse;font-size:14px}
+table.hk td{padding:9px 18px;border-bottom:1px solid var(--row-line);vertical-align:baseline}
+table.hk tr:last-child td{border-bottom:0}
+kbd{
+  font-family:var(--mono);font-size:12px;background:var(--panel);color:var(--text);
+  border:1px solid var(--border);border-bottom-width:2px;border-radius:var(--r-btn);
+  padding:2px 6px;white-space:nowrap
+}
+/* ---------- подвал ---------- */
+footer{padding:44px 0 64px;border-top:1px solid var(--border-soft);color:var(--text-muted);font-size:13.5px}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+footer .built{font-family:var(--mono);font-size:12px;margin-top:10px;color:var(--text-faint)}
+
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="mark">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M20.5 14.6A8.6 8.6 0 1 1 9.9 3.9a6.9 6.9 0 0 0 10.6 10.7Z" fill="currentColor"/>
+    </svg>
+    MoonTerminal
+  </span>
+  <span class="spacer"></span>
+  <a class="kb-link" href="knowledge/">AI-база / AI docs</a>
+  <div class="seg" role="group" aria-label="Язык / Language">
+    <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+  </div>
+  <div class="seg" role="group" aria-label="Тема / Theme">
+    <button type="button" data-theme-set="dark"  aria-pressed="false" data-i18n="th.dark">Тёмная</button>
+    <button type="button" data-theme-set="light" aria-pressed="false" data-i18n="th.light">Светлая</button>
+  </div>
+</header>
+<noscript><div class="wrap" style="padding-top:18px"><a class="kb-link" href="knowledge/">Открыть текстовую базу знаний / Open the text knowledge base</a></div></noscript>
+
+<main class="wrap">
+
+  <div class="hero">
+    <h1 data-i18n="hero.h1">Терминал за один экран</h1>
+    <p data-i18n="hero.lead">Ниже — настоящее главное окно MoonTerminal, собранное из палитры, метрик и локалей самого приложения. Нажмите любую зону: объяснение придёт той же строкой подсказки, которую вы увидите, наведя мышь в терминале.</p>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <!-- ==================== 01. КАРТА ОКНА ==================== -->
+  <section id="map">
+    <div class="shead"><span class="snum">01</span><h2 data-i18n="map.h">Карта окна</h2></div>
+    <div class="maphead">
+      <p class="slead" data-mode-lead="classic">Девятнадцать зон. Наведите мышь на окно — границы зон проявятся; кликните любую или пройдите их клавишей Tab.</p>
+      <p class="slead" data-mode-lead="auto">Девятнадцать зон рабочего пространства AUTO — левая рейка ядер, закреплённые графики и общая раскладка без открепления окон. Наведите мышь на окно — границы зон проявятся; кликните любую или пройдите их клавишей Tab.</p>
+      <div class="map-controls">
+        <div class="seg mode-switch" role="radiogroup" aria-label="Рабочее пространство">
+          <label class="mode-opt" title="Ручной режим: раскладка своя у каждого сервера и редактируется, окна можно откреплять"><input class="tour-mode-input" type="radio" name="tour-mode" id="mode-classic" value="classic"><span class="mode-label">MANUAL режим</span></label>
+          <label class="mode-opt" title="Рабочее пространство для автоторговли; раскладка общая для всех серверов, открепление окон выключено"><input class="tour-mode-input" type="radio" name="tour-mode" id="mode-auto" value="auto" checked><span class="mode-label">AUTO режим</span></label>
+        </div>
+        <button class="toggle" id="showall" type="button" aria-pressed="true" data-i18n="map.all">Все номера</button>
+      </div>
+    </div>
+
+    <div class="tourgrid">
+      <div class="mapstage">
+      <div class="app app-map reveal" data-mode="classic" id="app-classic">
+        <div class="hdr">
+          <button class="z brand" data-zone="brand" type="button"><i class="zn">1</i><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 1 1 9.9 3.9a6.9 6.9 0 0 0 10.6 10.7Z" fill="currentColor"/></svg></button>
+          <button class="z pill ghost" data-zone="ws" type="button"><i class="zn">2</i><span data-i18n="ui.ws.manual">MANUAL режим</span><span class="caret">▾</span></button>
+          <button class="z pill" data-zone="core" type="button"><i class="zn">3</i><span class="dot"></span><span class="mono">BinF1</span><span class="caret">▾</span><span style="opacity:.5">⚙</span></button>
+          <button class="z" data-zone="balance" type="button" style="padding:0 6px"><i class="zn">4</i><span style="color:var(--text-muted)" data-i18n="ui.balance">Баланс:</span><span class="mono" style="font-weight:600"> 975.45</span><span class="mono" style="color:var(--text-muted)">/2492 USDT</span></button>
+          <span class="grow"></span>
+          <button class="z" data-zone="ticker" type="button" style="padding:0 6px"><i class="zn">5</i>
+            <span class="mono">1 BTC = <b>62 773$</b></span>
+            <span class="mono" style="color:var(--green-text)"> +0.1%</span>
+            <span class="mono" style="color:var(--red-text)"> −0.2%</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z" data-zone="clock" type="button" style="padding:0 6px"><i class="zn">6</i><span class="mono">15:16:35</span> <span class="mono" style="color:var(--text-muted)">(WAW)</span></button>
+          <span class="wctl mono">− □ ✕</span>
+        </div>
+        <div class="tb">
+          <button class="z grp" data-zone="size" type="button"><i class="zn">7</i>
+            <span class="k lab mono" data-i18n="ui.size">size</span>
+            <span class="k mono">50</span><span class="k mono">100</span>
+            <span class="k on mono">250</span><span class="k mono">500</span>
+            <span class="k mono">1000</span><span class="k mono">2500</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="lev" type="button"><i class="zn">8</i><span class="k on mono">Lev ×5</span></button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="risk" type="button"><i class="zn">9</i>
+            <span class="k lab mono">SL</span><span class="sw"></span>
+            <span class="k mono" style="color:var(--red-text)">−2.25%</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="exit" type="button"><i class="zn">10</i>
+            <span class="k on mono">TP 2.00%</span>
+            <span class="k mono">+1%</span><span class="k mono">+3%</span>
+            <span class="k mono">+5%</span><span class="k mono">+10%</span><span class="k mono">+100%</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="live" type="button"><i class="zn">11</i><span class="k mono" style="color:var(--green-text)">● Live</span></button>
+          <span class="grow"></span>
+          <button class="z grp" data-zone="launch" type="button"><i class="zn">12</i>
+            <span class="pill ghost" data-i18n="ui.pm">Монитор прибыли</span>
+            <span class="pill ghost" data-i18n="ui.scr">Скринер</span>
+            <span class="pill ghost" data-i18n="ui.str">Стратегии</span>
+            <span class="pill ghost" data-i18n="ui.an">Аналитика</span>
+            <span class="pill ghost" data-i18n="ui.set">Настройки</span>
+          </button>
+        </div>
+        <div class="mid">
+          <div class="chartcol">
+            <div class="ctabs">
+              <button class="z ctab sel" data-zone="ctabs" type="button"><i class="zn">13</i>Main</button>
+              <span class="grow"></span>
+              <span class="pill ghost mono" data-i18n="ui.coin">Монета…</span>
+              <span class="pill ghost mono">🔍 20%</span>
+            </div>
+            <div class="canvas">
+              <button class="z plot" data-zone="chart" type="button" aria-label="Chart"><i class="zn">14</i><svg class="chartsvg" viewBox="0 0 420 200" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button class="z book" data-zone="book" type="button" aria-label="Order book"><i class="zn">15</i><svg viewBox="0 0 60 200" preserveAspectRatio="none" aria-hidden="true">
+                  <g fill="var(--red)" opacity=".85">
+                    <rect x="26" y="6"  width="34" height="3.4"/><rect x="14" y="12" width="46" height="3.4"/>
+                    <rect x="32" y="18" width="28" height="3.4"/><rect x="8"  y="24" width="52" height="3.4"/>
+                    <rect x="38" y="30" width="22" height="3.4"/><rect x="20" y="36" width="40" height="3.4"/>
+                    <rect x="30" y="42" width="30" height="3.4"/><rect x="42" y="48" width="18" height="3.4"/>
+                    <rect x="24" y="54" width="36" height="3.4"/><rect x="36" y="60" width="24" height="3.4"/>
+                    <rect x="16" y="66" width="44" height="3.4"/><rect x="44" y="72" width="16" height="3.4"/>
+                    <rect x="30" y="78" width="30" height="3.4"/><rect x="40" y="84" width="20" height="3.4"/>
+                    <rect x="34" y="90" width="26" height="3.4"/>
+                  </g>
+                  <g fill="var(--green)" opacity=".85">
+                    <rect x="34" y="106" width="26" height="3.4"/><rect x="22" y="112" width="38" height="3.4"/>
+                    <rect x="42" y="118" width="18" height="3.4"/><rect x="12" y="124" width="48" height="3.4"/>
+                    <rect x="30" y="130" width="30" height="3.4"/><rect x="38" y="136" width="22" height="3.4"/>
+                    <rect x="18" y="142" width="42" height="3.4"/><rect x="26" y="148" width="34" height="3.4"/>
+                    <rect x="40" y="154" width="20" height="3.4"/><rect x="10" y="160" width="50" height="3.4"/>
+                    <rect x="32" y="166" width="28" height="3.4"/><rect x="24" y="172" width="36" height="3.4"/>
+                    <rect x="36" y="178" width="24" height="3.4"/><rect x="16" y="184" width="44" height="3.4"/>
+                    <rect x="28" y="190" width="32" height="3.4"/>
+                  </g>
+                </svg></button>
+            </div>
+          </div>
+          <button class="z rail" data-zone="detects" type="button"><i class="zn">16</i>
+            <span class="dcard"><b>NAKA_</b><span class="mono">52s</span><span class="badge">Gate</span></span>
+            <span class="dcard"><b>ES</b><span class="mono">18s</span><span class="badge">BybitSlava</span></span>
+            <span class="dcard"><b>ULTIMA_</b><span class="mono">10s</span><span class="badge">Gate</span></span>
+            <span class="dcard"><b>TLM</b><span class="mono">46s</span><span class="badge">BybitSlava</span></span>
+          </button>
+        </div>
+        <div class="dock">
+          <button class="z dtabs" data-zone="dtabs" type="button" style="width:100%"><i class="zn">17</i>
+            <span class="dtab sel" data-i18n="tab.orders">Ордера</span>
+            <span class="dtab" data-i18n="tab.assets">Активы</span>
+            <span class="dtab" data-i18n="tab.report">Отчёт</span>
+            <span class="dtab" data-i18n="tab.alerts">Фигуры</span>
+            <span class="dtab" data-i18n="tab.news">Новости</span>
+            <span class="dtab" data-i18n="tab.core_status">Статус ядер</span>
+            <span class="dtab" data-i18n="tab.log">Лог</span>
+            <span class="dtab" data-i18n="tab.detects">Детекты</span>
+          </button>
+          <div class="z dbody" data-zone="table" role="button" tabindex="0"><i class="zn">18</i>
+            <div class="dpane">
+              <span class="filters">
+                <span class="pill ghost" data-i18n="ui.allcores">Все ядра ▾</span>
+                <span class="pill ghost" data-i18n="ui.real">Реальные ▾</span>
+                <span class="pill ghost" data-i18n="ui.fields">Поля ▾</span>
+                <span class="mono" style="color:var(--text-muted)">852</span>
+              </span>
+              <table class="t">
+                <thead><tr>
+                  <th data-i18n="col.core">Ядро</th><th data-i18n="col.side">Сторона</th>
+                  <th data-i18n="col.token">Токен</th><th data-i18n="col.size">Size</th>
+                  <th>SL</th><th data-i18n="col.pnl">PNL %</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td>BinF1</td><td class="buy">BUY</td><td>ACT</td><td>42593</td><td class="on">ON</td><td>—</td></tr>
+                  <tr><td>BB1</td><td class="sell">Short-B</td><td>TA</td><td>840</td><td class="on">ON</td><td class="neg">−0.05%</td></tr>
+                  <tr><td>BinF3</td><td class="sell">SELL</td><td>PYTH</td><td>9933</td><td class="on">ON</td><td class="neg">−1.88%</td></tr>
+                  <tr><td>Bitget1</td><td class="sell">SELL</td><td>MAPO</td><td>35483</td><td class="off">OFF</td><td class="neg">−0.61%</td></tr>
+                  <tr><td>F5</td><td class="buy">BUY</td><td>SYN</td><td>2681</td><td class="on">ON</td><td>—</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="dpane">
+              <span class="filters">
+                <span class="mono" style="font-weight:600" data-i18n="tab.assets">Активы</span>
+                <span class="grow"></span>
+                <span class="mono" style="color:var(--text-muted)">Σ 10 244,63$</span>
+              </span>
+              <table class="t">
+                <thead><tr><th data-i18n="col.core">Ядро</th><th data-i18n="col.asset">Актив</th><th data-i18n="col.qty">Кол-во</th><th data-i18n="col.val">Стоим.$</th></tr></thead>
+                <tbody>
+                  <tr><td>BinKEAUSDC</td><td>BTC</td><td>0.162</td><td>10 185,83$</td></tr>
+                  <tr><td>BinKEAUSDC</td><td>BNB</td><td>0.077</td><td>45,39$</td></tr>
+                  <tr><td>Bitget1</td><td>BGB</td><td>7.797</td><td>13,4$</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <button class="z sb" data-zone="status" type="button" style="width:100%"><i class="zn">19</i>
+          <span><span data-i18n="ui.conn">Соединение:</span> <b>OK</b></span>
+          <span>Binance Futures</span><span>ping 32ms</span>
+          <span data-i18n="ui.mode">Режим: Demo</span><span>PRO</span>
+          <span>book 1384</span><span>25 fps</span>
+          <span>CPU 2%/5%</span><span>GPU 6%</span><span>RAM 6363 MB</span>
+        </button>
+      </div>
+
+      <div class="app app-map reveal" data-mode="auto" id="app-auto">
+        <div class="hdr">
+          <button class="z brand" data-zone="brand" type="button"><i class="zn">1</i><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 1 1 9.9 3.9a6.9 6.9 0 0 0 10.6 10.7Z" fill="currentColor"/></svg></button>
+          <button class="z pill ghost" data-zone="ws" type="button"><i class="zn">2</i><span data-i18n="ui.ws.auto">AUTO режим</span><span class="caret">▾</span></button>
+          <button class="z pill is-pinned" data-zone="core" type="button"><i class="zn">3</i><span class="dot accent"></span><span data-i18n="ui.overview">Полная сводка</span><span style="opacity:.5">⚙</span></button>
+          <span class="grow"></span>
+          <button class="z" data-zone="ticker" type="button" style="padding:0 6px"><i class="zn">4</i>
+            <span class="mono">1 BTC = <b>62 773$</b></span>
+            <span class="mono" style="color:var(--green-text)"> +0.1%</span>
+            <span class="mono" style="color:var(--red-text)"> −0.2%</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z" data-zone="clock" type="button" style="padding:0 6px"><i class="zn">5</i><span class="mono">15:16:35</span> <span class="mono" style="color:var(--text-muted)">(WAW)</span></button>
+          <span class="wctl mono">− □ ✕</span>
+        </div>
+        <div class="tb">
+          <button class="z grp" data-zone="size" type="button"><i class="zn">6</i>
+            <span class="k lab mono" data-i18n="ui.size">size</span>
+            <span class="k mono">50</span><span class="k mono">100</span>
+            <span class="k on mono">250</span><span class="k mono">500</span>
+            <span class="k mono">1000</span><span class="k mono">2500</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="lev" type="button"><i class="zn">7</i><span class="k on mono">Lev ×5</span></button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="risk" type="button"><i class="zn">8</i>
+            <span class="k lab mono">SL</span><span class="sw"></span>
+            <span class="k mono" style="color:var(--red-text)">−2.25%</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="exit" type="button"><i class="zn">9</i>
+            <span class="k on mono">TP 2.00%</span>
+            <span class="k mono">+1%</span><span class="k mono">+3%</span>
+            <span class="k mono">+5%</span><span class="k mono">+10%</span><span class="k mono">+100%</span>
+          </button>
+          <span class="vr"></span>
+          <button class="z grp" data-zone="live" type="button"><i class="zn">10</i><span class="k mono" style="color:var(--green-text)">● Live</span></button>
+          <span class="grow"></span>
+          <button class="z grp" data-zone="launch" type="button"><i class="zn">11</i>
+            <span class="pill ghost" data-i18n="ui.pm">Монитор прибыли</span>
+            <span class="pill ghost" data-i18n="ui.scr">Скринер</span>
+            <span class="pill ghost" data-i18n="ui.str">Стратегии</span>
+            <span class="pill ghost" data-i18n="ui.an">Аналитика</span>
+            <span class="pill ghost" data-i18n="ui.set">Настройки</span>
+          </button>
+        </div>
+        <div class="mid auto-mid">
+          <div class="auto-rail">
+            <button class="z rail-summary" data-zone="summary" type="button"><i class="zn">12</i><span class="mono" data-i18n="ui.summary">Ядер: 5 · готово: 4 · проблем: 1</span></button>
+            <button class="z rail-overview sel" data-zone="overview" type="button"><i class="zn">13</i>
+              <span class="dot accent"></span>
+              <span data-i18n="ui.overview">Полная сводка</span>
+            </button>
+            <button class="z rail-cores" data-zone="cores" type="button"><i class="zn">14</i>
+              <span class="exch">Binance Futures</span>
+              <span class="core-row"><span class="dot"></span><span class="mono">BinF1</span></span>
+              <span class="core-row"><span class="dot"></span><span class="mono">BinF3</span></span>
+              <span class="exch">Bitget</span>
+              <span class="core-row"><span class="dot warn"></span><span class="mono">Bitget1</span><span class="st" data-i18n="ui.status.problem">Проблема</span></span>
+              <span class="exch">Bybit</span>
+              <span class="core-row"><span class="dot"></span><span class="mono">BB1</span></span>
+              <span class="core-row off"><span class="dot muted"></span><span class="mono">F5</span><span class="st" data-i18n="ui.status.disabled">Отключено</span></span>
+            </button>
+          </div>
+          <div class="auto-dock">
+            <button class="z atabs" data-zone="atabs" type="button"><i class="zn">15</i>
+              <span class="ctab sel pin" data-i18n="tab.charts">Графики</span>
+              <span class="pin-sep" aria-hidden="true"></span>
+              <span class="ctab" data-i18n="tab.report">Отчёт</span>
+              <span class="ctab" data-i18n="tab.assets">Активы</span>
+              <span class="ctab" data-i18n="tab.core_status">Статус ядер</span>
+              <span class="ctab" data-i18n="tab.log">Лог</span>
+              <span class="ctab" data-i18n="tab.detects">Детекты</span>
+            </button>
+            <div class="chartcol">
+            <div class="canvas">
+              <button class="z plot" data-zone="chart" type="button" aria-label="Chart"><i class="zn">16</i><svg class="chartsvg" viewBox="0 0 420 200" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+              <button class="z book" data-zone="book" type="button" aria-label="Order book"><i class="zn">17</i><svg viewBox="0 0 60 200" preserveAspectRatio="none" aria-hidden="true">
+                  <g fill="var(--red)" opacity=".85">
+                    <rect x="26" y="6"  width="34" height="3.4"/><rect x="14" y="12" width="46" height="3.4"/>
+                    <rect x="32" y="18" width="28" height="3.4"/><rect x="8"  y="24" width="52" height="3.4"/>
+                    <rect x="38" y="30" width="22" height="3.4"/><rect x="20" y="36" width="40" height="3.4"/>
+                    <rect x="30" y="42" width="30" height="3.4"/><rect x="42" y="48" width="18" height="3.4"/>
+                    <rect x="24" y="54" width="36" height="3.4"/><rect x="36" y="60" width="24" height="3.4"/>
+                    <rect x="16" y="66" width="44" height="3.4"/><rect x="44" y="72" width="16" height="3.4"/>
+                    <rect x="30" y="78" width="30" height="3.4"/><rect x="40" y="84" width="20" height="3.4"/>
+                    <rect x="34" y="90" width="26" height="3.4"/>
+                  </g>
+                  <g fill="var(--green)" opacity=".85">
+                    <rect x="34" y="106" width="26" height="3.4"/><rect x="22" y="112" width="38" height="3.4"/>
+                    <rect x="42" y="118" width="18" height="3.4"/><rect x="12" y="124" width="48" height="3.4"/>
+                    <rect x="30" y="130" width="30" height="3.4"/><rect x="38" y="136" width="22" height="3.4"/>
+                    <rect x="18" y="142" width="42" height="3.4"/><rect x="26" y="148" width="34" height="3.4"/>
+                    <rect x="40" y="154" width="20" height="3.4"/><rect x="10" y="160" width="50" height="3.4"/>
+                    <rect x="32" y="166" width="28" height="3.4"/><rect x="24" y="172" width="36" height="3.4"/>
+                    <rect x="36" y="178" width="24" height="3.4"/><rect x="16" y="184" width="44" height="3.4"/>
+                    <rect x="28" y="190" width="32" height="3.4"/>
+                  </g>
+                </svg></button>
+            </div>
+            </div>
+            <div class="z auto-orders" data-zone="orders" role="button" tabindex="0"><i class="zn">18</i>
+              <span class="filters">
+                <span class="mono" style="font-weight:600" data-i18n="tab.orders">Ордера</span>
+                <span class="pill ghost" data-i18n="ui.allcores">Все ядра ▾</span>
+                <span class="grow"></span>
+                <span class="mono" style="color:var(--text-muted)">852</span>
+              </span>
+              <table class="t">
+                <thead><tr>
+                  <th data-i18n="col.core">Ядро</th><th data-i18n="col.side">Сторона</th>
+                  <th data-i18n="col.token">Токен</th><th data-i18n="col.size">Size</th>
+                  <th>SL</th><th data-i18n="col.pnl">PNL %</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td>BinF1</td><td class="buy">BUY</td><td>ACT</td><td>42593</td><td class="on">ON</td><td>—</td></tr>
+                  <tr><td>BB1</td><td class="sell">Short-B</td><td>TA</td><td>840</td><td class="on">ON</td><td class="neg">−0.05%</td></tr>
+                  <tr><td>BinF3</td><td class="sell">SELL</td><td>PYTH</td><td>9933</td><td class="on">ON</td><td class="neg">−1.88%</td></tr>
+                  <tr><td>Bitget1</td><td class="sell">SELL</td><td>MAPO</td><td>35483</td><td class="off">OFF</td><td class="neg">−0.61%</td></tr>
+                  <tr><td>F5</td><td class="buy">BUY</td><td>SYN</td><td>2681</td><td class="on">ON</td><td>—</td></tr>
+                  <tr><td>BinF1</td><td class="buy">BUY</td><td>DOGE</td><td>1200</td><td class="on">ON</td><td>—</td></tr>
+                  <tr><td>BB1</td><td class="sell">SELL</td><td>SOL</td><td>44</td><td class="on">ON</td><td class="neg">−0.12%</td></tr>
+                  <tr><td>BinF3</td><td class="buy">BUY</td><td>ATOM</td><td>310</td><td class="off">OFF</td><td>—</td></tr>
+                  <tr><td>Bitget1</td><td class="sell">SELL</td><td>NEAR</td><td>880</td><td class="on">ON</td><td class="neg">−0.40%</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <button class="z sb" data-zone="status" type="button" style="width:100%"><i class="zn">19</i>
+          <span><span data-i18n="ui.conn">Соединение:</span> <b>OK</b></span>
+          <span>Binance Futures</span><span>ping 32ms</span>
+          <span data-i18n="ui.mode">Режим: Demo</span><span>PRO</span>
+          <span>book 1384</span><span>25 fps</span>
+          <span>CPU 2%/5%</span><span>GPU 6%</span><span>RAM 6363 MB</span>
+        </button>
+      </div>
+      </div>
+
+      <aside class="explain" id="rail" aria-live="polite">
+        <div>
+          <p class="tag" id="rail-tag"><span data-i18n="rail.pick">Выберите зону</span></p>
+          <div class="nav">
+            <button type="button" id="prev" aria-label="Предыдущая зона">←</button>
+            <button type="button" id="next" aria-label="Следующая зона">→</button>
+          </div>
+        </div>
+        <div class="body">
+          <h3 id="rail-h" data-i18n="rail.h">Наведите или кликните</h3>
+          <p id="rail-p" data-i18n="rail.p">Каждая зона объясняется той же строкой, что живёт в подсказках приложения.</p>
+        </div>
+        <p class="src" id="rail-src"></p>
+      </aside>
+    </div>
+    <noscript>
+    <div class="ns-maps wrap">
+    <h3>MANUAL режим</h3>
+    <ol>
+      <li><strong>Бренд и перетаскивание</strong> — Логотип MoonTerminal и зона захвата окна: за неё окно таскается по экрану. Логотип и разделитель правее него терминал рисует сам — рамка MoonUI знает только свой Moonbot.</li>
+      <li><strong>Режим воркспейса</strong> — Переключает рабочее пространство группы. В режиме AUTO терминал сам держит на графике монету активного ядра.</li>
+      <li><strong>Активное ядро и его шестерёнка</strong> — Выбор ядра, к которому относятся баланс, торговые кнопки и график. Шестерёнка открывает настройки именно этого ядра — блэклист, плечо, режим позиции.</li>
+      <li><strong>Баланс ядра</strong> — Свободный и общий USDT активного торгового ядра, как их отдаёт сервер. Если число устарело или курс посчитать не удалось, терминал показывает это, а не выдаёт старую цифру за живую.</li>
+      <li><strong>Тикер курса</strong> — Курс и дельты за 1ч / 24ч. Клик — открыть график, двойной — выбрать монету и ядро</li>
+      <li><strong>Часы</strong> — Часы выбранного часового пояса. Клик — сменить пояс; переход на летнее время автоматический</li>
+      <li><strong>Размер ордера F1–F6</strong> — Размер ордера F1–F6 · клик — выбрать · двойной клик — правка · Ctrl+колесо — изменить. Те же слоты висят на клавишах F1…F6.</li>
+      <li><strong>Плечо</strong> — Плечо для рынка активного ядра. Смена отправляется на биржу как отдельная команда — в логе она появится строкой «Плечо … ×N».</li>
+      <li><strong>Риск: стоп-лосс</strong> — Тумблер защиты от провала цены и значение стоп-лосса. Значение правится во всплывашке рядом.</li>
+      <li><strong>Выход: TP и фикс-продажи</strong> — Тейк-профит и полоса фиксированных продаж S1–S6. Фиксированная продажа S · клик — задействовать · двойной клик — правка · Ctrl+колесо — изменить.</li>
+      <li><strong>Live / Пауза</strong> — Live: график бежит за рынком. Пауза: заморожен, можно листать (ЛКМ-перетаскивание, колесо).</li>
+      <li><strong>Запуск отдельных окон</strong> — Монитор прибыли · Скринер · Стратегии · Аналитика · Настройки. Каждое — отдельное окно ОС; Аналитика открывается сама один раз при старте.</li>
+      <li><strong>Вкладки графиков</strong> — Открытые графики группы. Escape закрывает активный Main-график, Shift+Escape — все Main-графики во всех группах.</li>
+      <li><strong>Область графика</strong> — Свечи, ордерные линии и закрытые сделки, нарисованные отдельным проходом GPU. Колесо — зум по времени, Shift или Alt + колесо — прокрутка влево-вправо. Tab или Delete на линии ордера на вход — отменить его; зажать и провести мышью — снять все входы под курсором. Ctrl+Shift+колесо — супер-зум до 0,6 секунды.</li>
+      <li><strong>Стакан</strong> — Глубина рынка справа от графика. По нему же работают мышиные жесты: двойной клик — поставить лонг, Shift+клик — двинуть открытый лонг, Ctrl+клик — двинуть линии выхода.</li>
+      <li><strong>Лента детектов</strong> — Карточки сработавших детектов по паре «ядро — монета». Вид настраивается шестерёнкой: размер, поля, мини-график, цветная полоса сервера.</li>
+      <li><strong>Вкладки дока</strong> — Клик — выбрать · двойной клик или перетаскивание — открепить в окно. Правый клик по вкладке включает счётчики непрочитанного.</li>
+      <li><strong>Тело панели</strong> — Таблица активной вкладки. Ширины колонок, их видимость и сортировка запоминаются отдельно для дока и для открепленного окна — одна панель в двух местах не спорит сама с собой.</li>
+      <li><strong>Статус-бар</strong> — Соединение: зелёный — все ядра готовы, красный — хотя бы одно отвалилось, жёлтый — ещё подключаются. Дальше лицензия, глубина стакана, FPS и расход CPU / GPU / RAM.</li>
+    </ol>
+    <h3>AUTO режим</h3>
+    <ol>
+      <li><strong>Бренд и перетаскивание</strong> — Логотип MoonTerminal и зона захвата окна: за неё окно таскается по экрану. Логотип и разделитель правее него терминал рисует сам — рамка MoonUI знает только свой Moonbot.</li>
+      <li><strong>Режим воркспейса</strong> — Рабочее пространство для автоторговли; раскладка общая для всех серверов, открепление окон выключено</li>
+      <li><strong>Индикатор ядра, закреплённый рейкой</strong> — В режиме AUTO пилюля в шапке отключена и без меню: она только показывает выбранное на левой рейке ядро или «Полную сводку». Шестерёнка по-прежнему открывает настройки этого ядра. Баланс в шапке скрыт, пока выбрана сводка, — иначе рядом с подписью «вся группа» оказалась бы цифра одного случайного сервера.</li>
+      <li><strong>Тикер курса</strong> — Курс и дельты за 1ч / 24ч. Клик — открыть график, двойной — выбрать монету и ядро</li>
+      <li><strong>Часы</strong> — Часы выбранного часового пояса. Клик — сменить пояс; переход на летнее время автоматический</li>
+      <li><strong>Размер ордера F1–F6</strong> — Размер ордера F1–F6 · клик — выбрать · двойной клик — правка · Ctrl+колесо — изменить. Те же слоты висят на клавишах F1…F6.</li>
+      <li><strong>Плечо</strong> — Плечо для рынка активного ядра. Смена отправляется на биржу как отдельная команда — в логе она появится строкой «Плечо … ×N».</li>
+      <li><strong>Риск: стоп-лосс</strong> — Тумблер защиты от провала цены и значение стоп-лосса. Значение правится во всплывашке рядом.</li>
+      <li><strong>Выход: TP и фикс-продажи</strong> — Тейк-профит и полоса фиксированных продаж S1–S6. Фиксированная продажа S · клик — задействовать · двойной клик — правка · Ctrl+колесо — изменить.</li>
+      <li><strong>Live / Пауза</strong> — Live: график бежит за рынком. Пауза: заморожен, можно листать (ЛКМ-перетаскивание, колесо).</li>
+      <li><strong>Запуск отдельных окон</strong> — Монитор прибыли, Скринер и Настройки остаются общими на всё приложение. Стратегии и Аналитика берут видимый состав ядер у последнего живого окна AUTO, с которым работал пользователь.</li>
+      <li><strong>Сводка по ядрам</strong> — Счётчики «ядер / готово / проблем» считаются по всему приложению, а не по выбранному на рейке ядру. Узкая рейка сжимает строку до числа ядер, полный текст остаётся в подсказке.</li>
+      <li><strong>Полная сводка</strong> — Все доступные ядра группы Main</li>
+      <li><strong>Дерево ядер по биржам</strong> — Заголовки бирж идут по живым метаданным рынка, неизвестная биржа — первой; ядра внутри — в каноническом порядке. Отключённые и недоступные строки остаются видимыми и клик по ним ничего не меняет. Клик по ядру этой группы меняет только её Auto-область; клик по ядру другой группы открывает уже существующее окно той группы, панели между окнами не переезжают.</li>
+      <li><strong>Закреплённые графики и рабочие вкладки</strong> — ChartTabs всегда первая, визуально отделена и её нельзя переставить вперёд. Дальше — Report, Assets, CoreStatus, Log и Detects. News и Alerts (Фигуры) в режиме AUTO нет: это панели только для MANUAL. Открепить вкладку или график нельзя.</li>
+      <li><strong>Область графика</strong> — Тот же GPU-график, что в MANUAL. Колесо — зум по времени, Shift или Alt + колесо — прокрутка. Ctrl+Shift+колесо — супер-зум до 0,6 секунды. В Обзоре выбор сводки не подменяет Main-график чужим ядром. Escape по последнему Main в режиме AUTO возвращает на Report.</li>
+      <li><strong>Стакан</strong> — Глубина рынка справа от графика. По нему же работают мышиные жесты: двойной клик — поставить лонг, Shift+клик — двинуть открытый лонг, Ctrl+клик — двинуть линии выхода.</li>
+      <li><strong>Нижняя поверхность ордеров</strong> — Отдельная нижняя панель, не кандидат на стартовую вкладку режима AUTO. На первом запуске она выше обычного на четыре строки таблицы. Открепить её из режима AUTO нельзя.</li>
+      <li><strong>Статус-бар</strong> — Соединение: зелёный — все ядра готовы, красный — хотя бы одно отвалилось, жёлтый — ещё подключаются. Дальше лицензия, глубина стакана, FPS и расход CPU / GPU / RAM. Выбранное на рейке ядро эти цифры не сужает.</li>
+    </ol>
+    </div>
+    </noscript>
+  </section>
+
+  <!-- ==================== 02. БЫСТРЫЙ СТАРТ ==================== -->
+  <section id="start">
+    <div class="shead"><span class="snum">02</span><h2 data-i18n="qs.h">Быстрый старт</h2></div>
+    <p class="slead" data-i18n="qs.lead">Пять шагов от пустого окна до зелёного индикатора. Порядок важен: терминал не подключается, пока настройки не сохранены.</p>
+    <div class="steps" id="steps"><noscript><div class="step"><div class="sbody"><div class="cmd"><pre><code>netsh advfirewall firewall add rule name="MoonBot-UDP-3000" dir=in action=allow protocol=UDP localport=3000</code></pre></div></div></div></noscript></div>
+  </section>
+
+  <!-- ==================== 03. ПАНЕЛИ ==================== -->
+  <section id="panels">
+    <div class="shead"><span class="snum">03</span><h2 data-i18n="pn.h">Панели дока</h2></div>
+    <p class="slead" data-i18n="pn.lead">Двойной клик по вкладке или перетаскивание — панель уезжает в отдельное окно. Двойной клик ещё раз — возвращается.</p>
+    <div class="cards" id="panels-cards"></div>
+  </section>
+
+  <!-- ==================== 04. ОКНА ==================== -->
+  <section id="windows">
+    <div class="shead"><span class="snum">04</span><h2 data-i18n="wn.h">Отдельные окна</h2></div>
+    <p class="slead" data-i18n="wn.lead">Пять окон открываются кнопками справа в торговом тулбаре.</p>
+    <div class="cards" id="windows-cards"></div>
+  </section>
+
+  <!-- ==================== 05. ХОТКЕИ ==================== -->
+  <section id="keys">
+    <div class="shead"><span class="snum">05</span><h2 data-i18n="hk.h">Горячие клавиши</h2></div>
+    <p class="slead" data-i18n="hk.lead">Всё, кроме встроенных, переназначается в Настройки → Хоткеи. Раскройте нужную группу.</p>
+    <div class="keys" id="hk-body"></div>
+  </section>
+
+  <footer>
+    <p data-i18n="ft.p">MoonTerminal — десктопный торговый терминал для ядра Moonbot. Windows · macOS · Linux.</p>
+    <p class="built" data-i18n="ft.built">Страница собрана из данных репозитория: палитра и метрики — themes/moon-terminal.toml, все подписи и пояснения — locales/*/*.yml.</p>
+  </footer>
+</main>
+
+<script>
+"use strict";
+
+/* Content reaches the DOM through innerHTML below, so everything that is not
+   deliberately markup is escaped. The quick-start bodies are the one exception:
+   they carry <code>, <a> and <b> on purpose and are marked `html: true` in
+   tools/tour/content/quickstart.yml. */
+const ESC = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"};
+const esc = s => String(s).replace(/[&<>"]/g, c => ESC[c]);
+
+/* ------------------------------------------------------------------
+   СЛОВАРЬ.
+   Строки с пометкой [locale] взяты из locales/<язык>/<область>.yml дословно —
+   это те же тексты, что показывает приложение.
+   ------------------------------------------------------------------ */
+const T = {
+  "th.dark": {
+    "ru": "Тёмная",
+    "en": "Dark"
+  },
+  "th.light": {
+    "ru": "Светлая",
+    "en": "Light"
+  },
+  "hero.h1": {
+    "ru": "Терминал за один экран",
+    "en": "The terminal in one screen"
+  },
+  "hero.lead": {
+    "ru": "Ниже — интерактивная схема главного окна MoonTerminal, собранная из модели тура, палитры, метрик и выбранных строк локализации приложения. Нажмите любую зону, чтобы увидеть документированное пояснение и его источник.",
+    "en": "Below is an interactive schematic of the MoonTerminal main window, assembled from the tour model, palette, metrics, and selected application locale strings. Click any zone to see its documented explanation and source."
+  },
+  "map.h": {
+    "ru": "Карта окна",
+    "en": "Window map"
+  },
+  "map.mode_group": {
+    "ru": "Рабочее пространство",
+    "en": "Workspace"
+  },
+  "map.all": {
+    "ru": "Все номера",
+    "en": "All numbers"
+  },
+  "rail.pick": {
+    "ru": "Выберите зону",
+    "en": "Pick a zone"
+  },
+  "rail.h": {
+    "ru": "Наведите или кликните",
+    "en": "Hover or click"
+  },
+  "rail.p": {
+    "ru": "Каждая зона объясняется той же строкой, что живёт в подсказках приложения.",
+    "en": "Every zone is explained by the same string that lives in the application's tooltips."
+  },
+  "qs.h": {
+    "ru": "Быстрый старт",
+    "en": "Quick start"
+  },
+  "qs.lead": {
+    "ru": "Пять шагов от пустого окна до зелёного индикатора, затем как включить Mini App. Порядок важен: терминал не подключается, пока настройки не сохранены.",
+    "en": "Five steps from an empty window to a green indicator, then how to turn the Mini App on. Order matters: the terminal does not connect until settings are saved."
+  },
+  "qs.note": {
+    "ru": "Важно",
+    "en": "Note"
+  },
+  "qs.warn": {
+    "ru": "Внимание",
+    "en": "Heads up"
+  },
+  "qs.copy": {
+    "ru": "Копировать",
+    "en": "Copy"
+  },
+  "qs.copied": {
+    "ru": "Скопировано",
+    "en": "Copied"
+  },
+  "pn.h": {
+    "ru": "Панели дока",
+    "en": "Dock panels"
+  },
+  "pn.lead": {
+    "ru": "Двойной клик по вкладке или перетаскивание — панель уезжает в отдельное окно. Двойной клик ещё раз — возвращается.",
+    "en": "Double-click a tab or drag it — the panel pops out into its own window. Double-click again to bring it back."
+  },
+  "wn.h": {
+    "ru": "Отдельные окна",
+    "en": "Separate windows"
+  },
+  "wn.lead": {
+    "ru": "Пять окон открываются кнопками справа в торговом тулбаре.",
+    "en": "Five windows open from the buttons on the right of the trading toolbar."
+  },
+  "hk.h": {
+    "ru": "Горячие клавиши",
+    "en": "Hotkeys"
+  },
+  "hk.lead": {
+    "ru": "Всё, кроме встроенных, переназначается в Настройки → Хоткеи. Раскройте нужную группу.",
+    "en": "Everything except the built-ins is rebindable in Settings → Hotkeys. Open the group you need."
+  },
+  "ft.p": {
+    "ru": "MoonTerminal — десктопный торговый терминал для ядра Moonbot. Windows · macOS · Linux.",
+    "en": "MoonTerminal — desktop trading terminal for the Moonbot core. Windows · macOS · Linux."
+  },
+  "ft.built": {
+    "ru": "Страница собрана из данных репозитория: палитра и метрики — из зафиксированного снимка темы MoonUI; подписи и пояснения — из проверенной модели тура и выбранных locales/*/*.yml. Это схема, а не запись живой сессии.",
+    "en": "This page is assembled from repository data: palette and metrics come from a committed MoonUI theme snapshot; labels and explanations come from the validated tour model and selected locales/*/*.yml. It is a schematic, not a live-session capture."
+  },
+  "ui.ws.auto": {
+    "ru": "AUTO режим",
+    "en": "AUTO mode"
+  },
+  "ui.ws.manual": {
+    "ru": "MANUAL режим",
+    "en": "MANUAL mode"
+  },
+  "ui.overview": {
+    "ru": "Полная сводка",
+    "en": "Full summary"
+  },
+  "ui.summary": {
+    "ru": "Ядер: 5 · готово: 4 · проблем: 1",
+    "en": "Cores: 5 · ready: 4 · problems: 1"
+  },
+  "ui.status.disabled": {
+    "ru": "Отключено",
+    "en": "Disabled"
+  },
+  "ui.status.ready": {
+    "ru": "Готово",
+    "en": "Ready"
+  },
+  "ui.status.problem": {
+    "ru": "Проблема",
+    "en": "Problem"
+  },
+  "ui.balance": {
+    "ru": "Баланс:",
+    "en": "Balance:"
+  },
+  "ui.size": {
+    "ru": "размер",
+    "en": "size"
+  },
+  "ui.pm": {
+    "ru": "Монитор прибыли",
+    "en": "Profit Monitor"
+  },
+  "ui.scr": {
+    "ru": "Скринер",
+    "en": "Screener"
+  },
+  "ui.str": {
+    "ru": "Стратегии",
+    "en": "Strategies"
+  },
+  "ui.an": {
+    "ru": "Аналитика",
+    "en": "Analytics"
+  },
+  "ui.set": {
+    "ru": "Настройки",
+    "en": "Settings"
+  },
+  "ui.coin": {
+    "ru": "Монета…",
+    "en": "Coin…"
+  },
+  "ui.allcores": {
+    "ru": "Все ядра ▾",
+    "en": "All cores ▾"
+  },
+  "ui.real": {
+    "ru": "Реальные ▾",
+    "en": "Real ▾"
+  },
+  "ui.fields": {
+    "ru": "Поля ▾",
+    "en": "Fields ▾"
+  },
+  "ui.conn": {
+    "ru": "Соединение:",
+    "en": "Connection:"
+  },
+  "ui.mode": {
+    "ru": "Режим: Demo",
+    "en": "Mode: Demo"
+  },
+  "tab.orders": {
+    "ru": "Ордера",
+    "en": "Orders"
+  },
+  "tab.assets": {
+    "ru": "Активы",
+    "en": "Assets"
+  },
+  "tab.report": {
+    "ru": "Отчёт",
+    "en": "Report"
+  },
+  "tab.alerts": {
+    "ru": "Фигуры",
+    "en": "Figures"
+  },
+  "tab.news": {
+    "ru": "Новости",
+    "en": "News"
+  },
+  "tab.core_status": {
+    "ru": "Статус ядер",
+    "en": "Core status"
+  },
+  "tab.log": {
+    "ru": "Лог",
+    "en": "Log"
+  },
+  "tab.detects": {
+    "ru": "Детекты",
+    "en": "Detects"
+  },
+  "tab.charts": {
+    "ru": "Чарты",
+    "en": "Charts"
+  },
+  "col.core": {
+    "ru": "Ядро",
+    "en": "Core"
+  },
+  "col.side": {
+    "ru": "Сторона",
+    "en": "Side"
+  },
+  "col.token": {
+    "ru": "Токен",
+    "en": "Token"
+  },
+  "col.size": {
+    "ru": "Размер",
+    "en": "Size"
+  },
+  "col.pnl": {
+    "ru": "PNL %",
+    "en": "PNL %"
+  },
+  "col.asset": {
+    "ru": "Актив",
+    "en": "Asset"
+  },
+  "col.qty": {
+    "ru": "Кол-во",
+    "en": "Qty"
+  },
+  "col.val": {
+    "ru": "Стоим.$",
+    "en": "Value $"
+  },
+  "rail.zone": {
+    "ru": "Зона",
+    "en": "Zone"
+  },
+  "rail.source": {
+    "ru": "источник",
+    "en": "source"
+  },
+  "stats.panels": {
+    "ru": "панелей дока",
+    "en": "dock panels"
+  },
+  "stats.windows": {
+    "ru": "отдельных окон",
+    "en": "separate windows"
+  },
+  "stats.hotkeys": {
+    "ru": "горячих клавиш",
+    "en": "hotkeys"
+  },
+  "stats.languages": {
+    "ru": "языка интерфейса",
+    "en": "interface languages"
+  }
+};
+
+/* ------------------------------------------------------------------
+   Режимы MANUAL / AUTO и их зоны.
+   ------------------------------------------------------------------ */
+const DEFAULT_MODE = "auto";
+const MODES = {
+  "classic": {
+    "label": {
+      "ru": "MANUAL режим",
+      "en": "MANUAL mode"
+    },
+    "tip": {
+      "ru": "Ручной режим: раскладка своя у каждого сервера и редактируется, окна можно откреплять",
+      "en": "Manual mode: the layout is per-server and editable, and windows can be detached"
+    },
+    "lead": {
+      "ru": "Девятнадцать зон. Наведите мышь на окно — границы зон проявятся; кликните любую или пройдите их клавишей Tab.",
+      "en": "Nineteen zones. Hover the window and their outlines appear; click any of them, or walk through with Tab."
+    },
+    "order": [
+      "brand",
+      "ws",
+      "core",
+      "balance",
+      "ticker",
+      "clock",
+      "size",
+      "lev",
+      "risk",
+      "exit",
+      "live",
+      "launch",
+      "ctabs",
+      "chart",
+      "book",
+      "detects",
+      "dtabs",
+      "table",
+      "status"
+    ],
+    "zones": {
+      "brand": {
+        "n": 1,
+        "ru": [
+          "Бренд и перетаскивание",
+          "Логотип MoonTerminal и зона захвата окна: за неё окно таскается по экрану. Логотип и разделитель правее него терминал рисует сам — рамка MoonUI знает только свой Moonbot."
+        ],
+        "en": [
+          "Brand and window drag",
+          "The MoonTerminal logo doubles as the window's drag handle. The terminal draws both the mark and the separator right of it itself — the MoonUI frame only knows its own Moonbot lockup."
+        ],
+        "src": "chrome/terminal_chrome.rs — header brand cluster"
+      },
+      "ws": {
+        "n": 2,
+        "ru": [
+          "Режим воркспейса",
+          "Переключает рабочее пространство группы. В режиме AUTO терминал сам держит на графике монету активного ядра."
+        ],
+        "en": [
+          "Workspace mode",
+          "Switches the group's workspace. In AUTO mode the terminal keeps the active core's coin on the chart for you."
+        ],
+        "src": "locales/en/workspace.en.yml"
+      },
+      "core": {
+        "n": 3,
+        "ru": [
+          "Активное ядро и его шестерёнка",
+          "Выбор ядра, к которому относятся баланс, торговые кнопки и график. Шестерёнка открывает настройки именно этого ядра — блэклист, плечо, режим позиции."
+        ],
+        "en": [
+          "Active core and its gear",
+          "Picks the core that the balance, the trading buttons and the chart belong to. The gear opens that core's own settings — blacklist, leverage, position mode."
+        ],
+        "src": "shell/core_settings_popup.rs"
+      },
+      "balance": {
+        "n": 4,
+        "ru": [
+          "Баланс ядра",
+          "Свободный и общий USDT активного торгового ядра, как их отдаёт сервер. Если число устарело или курс посчитать не удалось, терминал показывает это, а не выдаёт старую цифру за живую."
+        ],
+        "en": [
+          "Core balance",
+          "Free and total USDT of the active trading core, as the server reports them. When the figure is stale or a rate could not be priced, the terminal says so instead of passing an old number off as live."
+        ],
+        "src": "moon-core — CoreData::balance_state()"
+      },
+      "ticker": {
+        "n": 5,
+        "ru": [
+          "Тикер курса",
+          "Курс и дельты за 1ч / 24ч. Клик — открыть график, двойной — выбрать монету и ядро"
+        ],
+        "en": [
+          "Rate ticker",
+          "Price and 1h / 24h deltas. Click opens the chart, double-click picks coin and core"
+        ],
+        "src": "locales/en/shell.en.yml — header.ticker_tip"
+      },
+      "clock": {
+        "n": 6,
+        "ru": [
+          "Часы",
+          "Часы выбранного часового пояса. Клик — сменить пояс; переход на летнее время автоматический"
+        ],
+        "en": [
+          "Clock",
+          "Clock in the selected time zone. Click to change it; daylight-saving changes are automatic"
+        ],
+        "src": "locales/en/shell.en.yml — header.clock_tip"
+      },
+      "size": {
+        "n": 7,
+        "ru": [
+          "Размер ордера F1–F6",
+          "Размер ордера F1–F6 · клик — выбрать · двойной клик — правка · Ctrl+колесо — изменить. Те же слоты висят на клавишах F1…F6."
+        ],
+        "en": [
+          "Order size F1–F6",
+          "Order size F1–F6 · click to select · double-click to edit · Ctrl+wheel to change. The same slots sit on the F1…F6 keys."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.size_hint"
+      },
+      "lev": {
+        "n": 8,
+        "ru": [
+          "Плечо",
+          "Плечо для рынка активного ядра. Смена отправляется на биржу как отдельная команда — в логе она появится строкой «Плечо … ×N»."
+        ],
+        "en": [
+          "Leverage",
+          "Leverage for the active core's market. A change is sent to the exchange as its own command and shows up in the log as \"Leverage … ×N\"."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.lev_title"
+      },
+      "risk": {
+        "n": 9,
+        "ru": [
+          "Риск: стоп-лосс",
+          "Тумблер защиты от провала цены и значение стоп-лосса. Значение правится во всплывашке рядом."
+        ],
+        "en": [
+          "Risk: stop loss",
+          "The panic-on-price-drop switch and the stop-loss value. The value is edited in the popup beside it."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.sl_title"
+      },
+      "exit": {
+        "n": 10,
+        "ru": [
+          "Выход: TP и фикс-продажи",
+          "Тейк-профит и полоса фиксированных продаж S1–S6. Фиксированная продажа S · клик — задействовать · двойной клик — правка · Ctrl+колесо — изменить."
+        ],
+        "en": [
+          "Exit: TP and fixed sells",
+          "Take profit plus the S1–S6 fixed-sell strip. Fixed sell S · click to engage · double-click to edit · Ctrl+wheel to change."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.tp_title, toolbar.sell_hint"
+      },
+      "live": {
+        "n": 11,
+        "ru": [
+          "Live / Пауза",
+          "Live: график бежит за рынком. Пауза: заморожен, можно листать (ЛКМ-перетаскивание, колесо)."
+        ],
+        "en": [
+          "Live / Pause",
+          "Live: the chart follows the market. Pause: frozen, you can scroll (LMB drag, wheel)."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.live_tip"
+      },
+      "launch": {
+        "n": 12,
+        "ru": [
+          "Запуск отдельных окон",
+          "Монитор прибыли · Скринер · Стратегии · Аналитика · Настройки. Каждое — отдельное окно ОС; Аналитика открывается сама один раз при старте."
+        ],
+        "en": [
+          "Separate-window launchers",
+          "Profit Monitor · Screener · Strategies · Analytics · Settings. Each is its own OS window; Analytics opens itself once at startup."
+        ],
+        "src": "controls/toolbar.rs"
+      },
+      "ctabs": {
+        "n": 13,
+        "ru": [
+          "Вкладки графиков",
+          "Открытые графики группы. Escape закрывает активный Main-график, Shift+Escape — все Main-графики во всех группах."
+        ],
+        "en": [
+          "Chart tabs",
+          "The group's open charts. Escape closes the active Main chart, Shift+Escape closes every Main chart in every group."
+        ],
+        "src": "locales/en/hotkeys.en.yml — встроенные"
+      },
+      "chart": {
+        "n": 14,
+        "ru": [
+          "Область графика",
+          "Свечи, ордерные линии и закрытые сделки, нарисованные отдельным проходом GPU. Колесо — зум по времени, Shift или Alt + колесо — прокрутка влево-вправо. Tab или Delete на линии ордера на вход — отменить его; зажать и провести мышью — снять все входы под курсором. Ctrl+Shift+колесо — супер-зум до 0,6 секунды."
+        ],
+        "en": [
+          "Chart area",
+          "Candles, order lines and closed trades drawn by a dedicated GPU pass. Wheel zooms by time, Shift or Alt + wheel pans left/right. Ctrl+Shift+wheel super zooms down to 0.6 seconds. Tab or Delete over an entry order line cancels it; hold and sweep to cancel every entry the pointer crosses."
+        ],
+        "src": "locales/en/hotkeys.en.yml — встроенные"
+      },
+      "book": {
+        "n": 15,
+        "ru": [
+          "Стакан",
+          "Глубина рынка справа от графика. По нему же работают мышиные жесты: двойной клик — поставить лонг, Shift+клик — двинуть открытый лонг, Ctrl+клик — двинуть линии выхода."
+        ],
+        "en": [
+          "Order book",
+          "Market depth right of the chart. Mouse gestures live here too: double-click places a long, Shift+click moves an open long, Ctrl+click moves the exit lines."
+        ],
+        "src": "locales/en/hotkeys.en.yml — жесты стакана"
+      },
+      "detects": {
+        "n": 16,
+        "ru": [
+          "Лента детектов",
+          "Карточки сработавших детектов по паре «ядро — монета». Вид настраивается шестерёнкой: размер, поля, мини-график, цветная полоса сервера."
+        ],
+        "en": [
+          "Detect ribbon",
+          "Cards for fired detections per core-and-coin pair. The gear configures the look: size, fields, mini-chart, coloured server strip."
+        ],
+        "src": "locales/en/dock.en.yml — detects.cfg.*"
+      },
+      "dtabs": {
+        "n": 17,
+        "ru": [
+          "Вкладки дока",
+          "Клик — выбрать · двойной клик или перетаскивание — открепить в окно. Правый клик по вкладке включает счётчики непрочитанного."
+        ],
+        "en": [
+          "Dock tabs",
+          "Click to select · double-click or drag to pop out into a window. Right-click a tab to turn on unread counters."
+        ],
+        "src": "locales/en/dock.en.yml — dock.tab.hint_docked"
+      },
+      "table": {
+        "n": 18,
+        "ru": [
+          "Тело панели",
+          "Таблица активной вкладки. Ширины колонок, их видимость и сортировка запоминаются отдельно для дока и для открепленного окна — одна панель в двух местах не спорит сама с собой."
+        ],
+        "en": [
+          "Panel body",
+          "The active tab's table. Column widths, visibility and sorting are remembered separately for the dock and for the detached window, so one panel in two places never fights itself."
+        ],
+        "src": "persistence/table_persist.rs"
+      },
+      "status": {
+        "n": 19,
+        "ru": [
+          "Статус-бар",
+          "Соединение: зелёный — все ядра готовы, красный — хотя бы одно отвалилось, жёлтый — ещё подключаются. Дальше лицензия, глубина стакана, FPS и расход CPU / GPU / RAM."
+        ],
+        "en": [
+          "Status bar",
+          "Connection: green when every core is ready, red when one failed, amber while they are still connecting. Then licence, order-book depth, FPS and CPU / GPU / RAM usage."
+        ],
+        "src": "shell/status_bar.rs"
+      }
+    }
+  },
+  "auto": {
+    "label": {
+      "ru": "AUTO режим",
+      "en": "AUTO mode"
+    },
+    "tip": {
+      "ru": "Рабочее пространство для автоторговли; раскладка общая для всех серверов, открепление окон выключено",
+      "en": "Auto-trading workspace; layout is shared across servers and window detachment is disabled"
+    },
+    "lead": {
+      "ru": "Девятнадцать зон рабочего пространства AUTO — левая рейка ядер, закреплённые графики и общая раскладка без открепления окон. Наведите мышь на окно — границы зон проявятся; кликните любую или пройдите их клавишей Tab.",
+      "en": "Nineteen AUTO workspace zones — the left core rail, pinned charts, and a shared layout with window detachment disabled. Hover the window and their outlines appear; click any of them, or walk through with Tab."
+    },
+    "order": [
+      "brand",
+      "ws",
+      "core",
+      "ticker",
+      "clock",
+      "size",
+      "lev",
+      "risk",
+      "exit",
+      "live",
+      "launch",
+      "summary",
+      "overview",
+      "cores",
+      "atabs",
+      "chart",
+      "book",
+      "orders",
+      "status"
+    ],
+    "zones": {
+      "brand": {
+        "n": 1,
+        "ru": [
+          "Бренд и перетаскивание",
+          "Логотип MoonTerminal и зона захвата окна: за неё окно таскается по экрану. Логотип и разделитель правее него терминал рисует сам — рамка MoonUI знает только свой Moonbot."
+        ],
+        "en": [
+          "Brand and window drag",
+          "The MoonTerminal logo doubles as the window's drag handle. The terminal draws both the mark and the separator right of it itself — the MoonUI frame only knows its own Moonbot lockup."
+        ],
+        "src": "chrome/terminal_chrome.rs — header brand cluster"
+      },
+      "ws": {
+        "n": 2,
+        "ru": [
+          "Режим воркспейса",
+          "Рабочее пространство для автоторговли; раскладка общая для всех серверов, открепление окон выключено"
+        ],
+        "en": [
+          "Workspace mode",
+          "Auto-trading workspace; layout is shared across servers and window detachment is disabled"
+        ],
+        "src": "locales/en/workspace.en.yml — workspace.mode.auto_tip"
+      },
+      "core": {
+        "n": 3,
+        "ru": [
+          "Индикатор ядра, закреплённый рейкой",
+          "В режиме AUTO пилюля в шапке отключена и без меню: она только показывает выбранное на левой рейке ядро или «Полную сводку». Шестерёнка по-прежнему открывает настройки этого ядра. Баланс в шапке скрыт, пока выбрана сводка, — иначе рядом с подписью «вся группа» оказалась бы цифра одного случайного сервера."
+        ],
+        "en": [
+          "Rail-pinned core indicator",
+          "In AUTO the header pill is disabled and has no menu: it only mirrors the core chosen on the left rail, or Full summary. The gear still opens that core's settings. Header balance is hidden while Overview is selected, so a single arbitrary server's figure cannot sit next to a label that means the whole group."
+        ],
+        "src": "chrome/terminal_chrome.rs — core_selector .disabled(auto)"
+      },
+      "ticker": {
+        "n": 4,
+        "ru": [
+          "Тикер курса",
+          "Курс и дельты за 1ч / 24ч. Клик — открыть график, двойной — выбрать монету и ядро"
+        ],
+        "en": [
+          "Rate ticker",
+          "Price and 1h / 24h deltas. Click opens the chart, double-click picks coin and core"
+        ],
+        "src": "locales/en/shell.en.yml — header.ticker_tip"
+      },
+      "clock": {
+        "n": 5,
+        "ru": [
+          "Часы",
+          "Часы выбранного часового пояса. Клик — сменить пояс; переход на летнее время автоматический"
+        ],
+        "en": [
+          "Clock",
+          "Clock in the selected time zone. Click to change it; daylight-saving changes are automatic"
+        ],
+        "src": "locales/en/shell.en.yml — header.clock_tip"
+      },
+      "size": {
+        "n": 6,
+        "ru": [
+          "Размер ордера F1–F6",
+          "Размер ордера F1–F6 · клик — выбрать · двойной клик — правка · Ctrl+колесо — изменить. Те же слоты висят на клавишах F1…F6."
+        ],
+        "en": [
+          "Order size F1–F6",
+          "Order size F1–F6 · click to select · double-click to edit · Ctrl+wheel to change. The same slots sit on the F1…F6 keys."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.size_hint"
+      },
+      "lev": {
+        "n": 7,
+        "ru": [
+          "Плечо",
+          "Плечо для рынка активного ядра. Смена отправляется на биржу как отдельная команда — в логе она появится строкой «Плечо … ×N»."
+        ],
+        "en": [
+          "Leverage",
+          "Leverage for the active core's market. A change is sent to the exchange as its own command and shows up in the log as \"Leverage … ×N\"."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.lev_title"
+      },
+      "risk": {
+        "n": 8,
+        "ru": [
+          "Риск: стоп-лосс",
+          "Тумблер защиты от провала цены и значение стоп-лосса. Значение правится во всплывашке рядом."
+        ],
+        "en": [
+          "Risk: stop loss",
+          "The panic-on-price-drop switch and the stop-loss value. The value is edited in the popup beside it."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.sl_title"
+      },
+      "exit": {
+        "n": 9,
+        "ru": [
+          "Выход: TP и фикс-продажи",
+          "Тейк-профит и полоса фиксированных продаж S1–S6. Фиксированная продажа S · клик — задействовать · двойной клик — правка · Ctrl+колесо — изменить."
+        ],
+        "en": [
+          "Exit: TP and fixed sells",
+          "Take profit plus the S1–S6 fixed-sell strip. Fixed sell S · click to engage · double-click to edit · Ctrl+wheel to change."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.tp_title, toolbar.sell_hint"
+      },
+      "live": {
+        "n": 10,
+        "ru": [
+          "Live / Пауза",
+          "Live: график бежит за рынком. Пауза: заморожен, можно листать (ЛКМ-перетаскивание, колесо)."
+        ],
+        "en": [
+          "Live / Pause",
+          "Live: the chart follows the market. Pause: frozen, you can scroll (LMB drag, wheel)."
+        ],
+        "src": "locales/en/shell.en.yml — toolbar.live_tip"
+      },
+      "launch": {
+        "n": 11,
+        "ru": [
+          "Запуск отдельных окон",
+          "Монитор прибыли, Скринер и Настройки остаются общими на всё приложение. Стратегии и Аналитика берут видимый состав ядер у последнего живого окна AUTO, с которым работал пользователь."
+        ],
+        "en": [
+          "Separate-window launchers",
+          "Profit Monitor, Screener and Settings stay application-wide. Strategies and Analytics inherit the visible core set from the last live AUTO window the user interacted with."
+        ],
+        "src": "workspace.rs — WorkspaceFocus; controls/toolbar.rs"
+      },
+      "summary": {
+        "n": 12,
+        "ru": [
+          "Сводка по ядрам",
+          "Счётчики «ядер / готово / проблем» считаются по всему приложению, а не по выбранному на рейке ядру. Узкая рейка сжимает строку до числа ядер, полный текст остаётся в подсказке."
+        ],
+        "en": [
+          "Core summary",
+          "The cores / ready / problems counts are application-wide, not narrowed to the rail's selected core. A narrow rail compresses the line to the core count; the full text stays in the tooltip."
+        ],
+        "src": "workspace.rs — derive_workspace_roster / WorkspaceRosterSummary"
+      },
+      "overview": {
+        "n": 13,
+        "ru": [
+          "Полная сводка",
+          "Все доступные ядра группы Main"
+        ],
+        "en": [
+          "Full summary",
+          "All available cores in group Main"
+        ],
+        "src": "locales/en/workspace.en.yml — workspace.overview_tip"
+      },
+      "cores": {
+        "n": 14,
+        "ru": [
+          "Дерево ядер по биржам",
+          "Заголовки бирж идут по живым метаданным рынка, неизвестная биржа — первой; ядра внутри — в каноническом порядке. Отключённые и недоступные строки остаются видимыми и клик по ним ничего не меняет. Клик по ядру этой группы меняет только её Auto-область; клик по ядру другой группы открывает уже существующее окно той группы, панели между окнами не переезжают."
+        ],
+        "en": [
+          "Exchange-grouped core tree",
+          "Exchange headings follow live market metadata, with unknown exchange first; cores inside a heading keep canonical order. Disabled and unavailable rows stay visible and reject clicks. A click on a core in this group only changes this group's Auto scope; a click on another group's core activates that group's existing window, and panels are not reparented."
+        ],
+        "src": "workspace.rs — plan_workspace_navigation; docs/WINDOWING.md"
+      },
+      "atabs": {
+        "n": 15,
+        "ru": [
+          "Закреплённые графики и рабочие вкладки",
+          "ChartTabs всегда первая, визуально отделена и её нельзя переставить вперёд. Дальше — Report, Assets, CoreStatus, Log и Detects. News и Alerts (Фигуры) в режиме AUTO нет: это панели только для MANUAL. Открепить вкладку или график нельзя."
+        ],
+        "en": [
+          "Pinned charts and operational tabs",
+          "ChartTabs stays first, visually separate, and cannot be moved ahead of. After it come Report, Assets, CoreStatus, Log and Detects. News and Alerts (Figures) are absent — they are MANUAL-only. Detaching a tab or a chart is rejected."
+        ],
+        "src": "shell/workspace.rs — AUTO_WORKSPACE_TAB_NAMES, AUTO_CLASSIC_ONLY_PANEL_NAMES"
+      },
+      "chart": {
+        "n": 16,
+        "ru": [
+          "Область графика",
+          "Тот же GPU-график, что в MANUAL. Колесо — зум по времени, Shift или Alt + колесо — прокрутка. Ctrl+Shift+колесо — супер-зум до 0,6 секунды. В Обзоре выбор сводки не подменяет Main-график чужим ядром. Escape по последнему Main в режиме AUTO возвращает на Report."
+        ],
+        "en": [
+          "Chart area",
+          "The same GPU chart as MANUAL. Wheel zooms by time, Shift or Alt + wheel pans. Ctrl+Shift+wheel super zooms down to 0.6 seconds. Overview does not retarget the Main chart to some other core. Escape on the last Main chart in AUTO reveals Report."
+        ],
+        "src": "shell/workspace.rs — should_return_to_report_after_main_close"
+      },
+      "book": {
+        "n": 17,
+        "ru": [
+          "Стакан",
+          "Глубина рынка справа от графика. По нему же работают мышиные жесты: двойной клик — поставить лонг, Shift+клик — двинуть открытый лонг, Ctrl+клик — двинуть линии выхода."
+        ],
+        "en": [
+          "Order book",
+          "Market depth right of the chart. Mouse gestures live here too: double-click places a long, Shift+click moves an open long, Ctrl+click moves the exit lines."
+        ],
+        "src": "locales/en/hotkeys.en.yml — жесты стакана"
+      },
+      "orders": {
+        "n": 18,
+        "ru": [
+          "Нижняя поверхность ордеров",
+          "Отдельная нижняя панель, не кандидат на стартовую вкладку режима AUTO. На первом запуске она выше обычного на четыре строки таблицы. Открепить её из режима AUTO нельзя."
+        ],
+        "en": [
+          "Lower Orders surface",
+          "A separate lower panel, not a candidate for the AUTO start tab. On first run it is four table rows taller than the previous seed. It cannot be detached from AUTO."
+        ],
+        "src": "shell/workspace.rs — default_auto_workspace_topology"
+      },
+      "status": {
+        "n": 19,
+        "ru": [
+          "Статус-бар",
+          "Соединение: зелёный — все ядра готовы, красный — хотя бы одно отвалилось, жёлтый — ещё подключаются. Дальше лицензия, глубина стакана, FPS и расход CPU / GPU / RAM. Выбранное на рейке ядро эти цифры не сужает."
+        ],
+        "en": [
+          "Status bar",
+          "Connection: green when every core is ready, red when one failed, amber while they are still connecting. Then licence, order-book depth, FPS and CPU / GPU / RAM usage. The rail's selected core does not narrow these figures."
+        ],
+        "src": "shell/status_bar.rs; docs/ARCHITECTURE.md — Auto status bar"
+      }
+    }
+  }
+};
+
+const STEPS = [
+  {
+    "ru": [
+      "Скачайте терминал",
+      "На странице <a href=\"https://github.com/Moonbot-Tech/MoonTerminal/releases/latest\" target=\"_blank\" rel=\"noopener\">Releases<\/a> лежат готовые сборки: <code>MoonTerminal.exe<\/code> для Windows, <code>.dmg<\/code> для macOS и, в релизах новее v0.66.0, <code>MoonTerminal-linux-x86_64<\/code> для Linux.",
+      []
+    ],
+    "en": [
+      "Download the terminal",
+      "Ready builds live on the <a href=\"https://github.com/Moonbot-Tech/MoonTerminal/releases/latest\" target=\"_blank\" rel=\"noopener\">Releases<\/a> page: <code>MoonTerminal.exe<\/code> for Windows, a <code>.dmg<\/code> for macOS and, in releases newer than v0.66.0, <code>MoonTerminal-linux-x86_64<\/code> for Linux.",
+      []
+    ]
+  },
+  {
+    "ru": [
+      "Откройте Настройки → Подключения → Ядра",
+      "Кнопка «Настройки» — справа в торговом тулбаре. На вкладке подключения ядер откройте мастер подключения. Если ядер ещё нет, мастер откроется сам при запуске терминала.",
+      []
+    ],
+    "en": [
+      "Open Settings → Connections → Cores",
+      "The Settings button sits at the right of the trading toolbar. Open the connection wizard on the core connections tab. If there are no cores yet, the wizard opens when the terminal starts.",
+      []
+    ]
+  },
+  {
+    "ru": [
+      "Подключите ядро Moonbot",
+      "Мастер подключения предлагает три пути: создать ядро на Linux-сервере, перенести туда уже подключённое ядро или подключить существующее ядро Moonbot по ключу. Ниже — все три пути и ручная настройка Moonbot для Windows.",
+      [
+        [
+          "group",
+          "Новое ядро на Linux-сервере"
+        ],
+        [
+          "sub",
+          "Арендуйте VPS с Ubuntu 24.04 или новее либо Debian 13 или новее, архитектурой x86-64 и оперативной памятью от 1 ГБ. Провайдер выдаст IP-адрес, логин (обычно <code>root<\/code>) и пароль."
+        ],
+        [
+          "sub",
+          "В мастере выберите создание нового ядра на Linux-сервере и введите данные сервера. Мастер предлагает UDP-порт <code>5160<\/code>; оставьте его или задайте свой. Проверьте ключ сервера, подтвердите вход, примите лицензионное соглашение и разрешите установку."
+        ],
+        [
+          "sub",
+          "Откройте выбранный UDP-порт во внешнем фаерволе провайдера, если он есть. Если на сервере включён <code>ufw<\/code>, мастер откроет порт в нём сам."
+        ],
+        [
+          "sub",
+          "Если у сервера 1 ГБ памяти или меньше и своп не включён, мастер перед первым запуском ядра создаст файл подкачки <code>/swapfile<\/code> на 1 ГБ — когда на диске после него останется хотя бы 2 ГБ. Не получится — мастер напишет почему и продолжит установку."
+        ],
+        [
+          "sub",
+          "Чтобы сначала попробовать терминал без своих ключей биржи, отметьте «Демо-режим» в карточке нового ядра на первом экране мастера. Ядро встанет с настройками Moonbot Demo — демо-аккаунт Moonbot на Binance, торговля в эмуляторе, сделки на биржу не уходят, — и шаг с биржей и ключами мастер пропустит."
+        ],
+        [
+          "sub",
+          "После установки выберите биржу и введите её API-ключи в мастере. Добавьте IP-адрес VPS в список разрешённых адресов API-ключа на бирже. Мастер сам сохранит подключение в терминале и проверит связь с ядром."
+        ],
+        [
+          "warn",
+          "Если после установки мастер сообщает об ошибке входа на биржу, не запускайте установку повторно. Проверьте IP-адрес VPS в списке разрешённых адресов API-ключа и права ключа, затем исправьте ключи или повторите вход в мастере. Если подключение уже установлено, но настройки ещё не получены, дождитесь их — переключение режима торговли станет доступно после их получения."
+        ],
+        [
+          "group",
+          "Перенос существующего ядра на Linux-сервер"
+        ],
+        [
+          "sub",
+          "Выберите перенос ядра, укажите уже подключённое ядро и введите данные VPS, как описано выше. Мастер перенесёт настройки, стратегии и историю, остановит старое ядро перед запуском нового и сам переключит терминал на новый адрес."
+        ],
+        [
+          "note",
+          "Откройте выбранный UDP-порт во внешнем фаерволе и добавьте IP-адрес нового VPS в список разрешённых адресов API-ключа на бирже."
+        ],
+        [
+          "group",
+          "Существующее ядро Moonbot по ключу"
+        ],
+        [
+          "sub",
+          "Выберите подключение по ключу и вставьте ключ существующего ядра. Мастер сам добавит ядро в сохранённые настройки и проверит подключение. Как получить ключ в Moonbot для Windows вручную, показано ниже."
+        ],
+        [
+          "group",
+          "Ручная настройка Moonbot для Windows"
+        ],
+        [
+          "warn",
+          "Порядок важен: ключ несёт порт и режим внутри себя. Задайте <code>Порт<\/code>, режим и версию <b>до<\/b> <code>Копир. ключ<\/code> — ключ, скопированный раньше, уже устарел."
+        ],
+        [
+          "sub",
+          "Откройте UDP-порт ядра для входящих. В Windows:"
+        ],
+        [
+          "code",
+          "netsh advfirewall firewall add rule name=\"MoonBot-UDP-3000\" dir=in action=allow protocol=UDP localport=3000"
+        ],
+        [
+          "note",
+          "Если у провайдера есть внешний фаервол, откройте тот же UDP-порт и там."
+        ],
+        [
+          "sub",
+          "Откройте настройки <code>Moon Proto<\/code>:"
+        ],
+        [
+          "path",
+          [
+            "зелёный кружок слева внизу",
+            "<code>Инфо<\/code>",
+            "строка <code>Moon Kernel<\/code> → <code>Настройки<\/code>",
+            "<code>Moon Proto<\/code>, вкладка <code>Настройки<\/code>"
+          ]
+        ],
+        [
+          "sub",
+          "Если на строке <code>Ключ:<\/code> стоит прочерк, сначала нажмите <code>Новый ключ<\/code> — эта кнопка сбрасывает галку и порт, которые ещё не применены."
+        ],
+        [
+          "sub",
+          "Включите <code>Ядро (VPS)<\/code>."
+        ],
+        [
+          "sub",
+          "Задайте <code>Порт<\/code> (по умолчанию <code>3000<\/code>)."
+        ],
+        [
+          "sub",
+          "Выберите версию переключателями <code>V0<\/code> / <code>V1<\/code> / <code>V2<\/code>."
+        ],
+        [
+          "note",
+          "Moonbot по умолчанию создаёт ключ <code>V0<\/code>. Если не сменить версию до <code>Копир. ключ<\/code>, терминал прочитает из ключа <code>V0<\/code>."
+        ],
+        [
+          "sub",
+          "Нажмите <code>Применить<\/code> — появится зелёное «Ядро запущено на порту …»."
+        ],
+        [
+          "sub",
+          "На строке <code>Ключ:<\/code> нажмите <code>Копир. ключ<\/code>."
+        ],
+        [
+          "group",
+          "Ручное добавление ключа в терминале"
+        ],
+        [
+          "sub",
+          "Нажмите <code>+ Добавить ядро (в «default»)<\/code> — появится строка."
+        ],
+        [
+          "sub",
+          "Вставьте ключ в поле «Ключ» кнопкой из буфера."
+        ],
+        [
+          "note",
+          "Хост и порт отдельно вводить не надо — они внутри ключа и видны серым в колонке «Адрес:порт»."
+        ],
+        [
+          "group",
+          "Ядро и терминал в одной локальной сети"
+        ],
+        [
+          "p",
+          "Ключ несёт внешний адрес машины с ядром, а многие домашние роутеры не пускают компьютер изнутри сети на свой же внешний адрес — соединения не будет. Впишите в колонку «Адрес:порт» локальный адрес машины с ядром, например <code>192.168.1.20<\/code> (порт возьмётся из ключа). Перевыпускать ключ не нужно."
+        ],
+        [
+          "note",
+          "Проброс порта на роутере в этой схеме не нужен, а правило фаервола на машине с ядром нужно (шаг выше). Проверка порта в Moonbot меряет доступность снаружи и может ругаться, хотя подключение из локальной сети работает."
+        ],
+        [
+          "note",
+          "Та же колонка выручает, если в ключе неверный адрес или его нет (поле подсвечено жёлтым), или провайдер сменил IP: впишите адрес, адрес:порт, <code>:порт<\/code> или DDNS-имя. Новый ключ это поле не затирает, а крестик в нём возвращает адрес из ключа."
+        ],
+        [
+          "note",
+          "Станция по умолчанию подключается к ядру по адресу из ключа. Значок облака рядом с заполненным полем передаёт ей вписанный адрес — включайте его для исправленного внешнего адреса или DDNS-имени, но не для локального адреса вашей сети, до которого сервер станции не достанет."
+        ],
+        [
+          "p",
+          "Около 25 ядер хотят примерно треть целой машины без режима burstable и несколько сотен МБ свободно на сервере в 1 ГБ. Базовые 10% процессора с burstable-производительностью ниже этого. Если статус станции снова показывает <code>0 мин<\/code>, проверьте остаток CPU-кредитов и <code>killed<\/code> / <code>oom<\/code> в журнале службы."
+        ]
+      ]
+    ],
+    "en": [
+      "Connect a Moonbot core",
+      "The connection wizard offers three routes: create a core on a Linux server, move an already connected core there, or connect an existing Moonbot core by its key. All three routes and the manual Windows Moonbot setup are below.",
+      [
+        [
+          "group",
+          "A new core on a Linux server"
+        ],
+        [
+          "sub",
+          "Rent a VPS running Ubuntu 24.04 or newer, or Debian 13 or newer, on x86-64 with at least 1 GB of RAM. The provider will give you its IP address, a login (usually <code>root<\/code>) and a password."
+        ],
+        [
+          "sub",
+          "In the wizard, choose to create a new core on a Linux server and enter the server details. The wizard suggests UDP port <code>5160<\/code>; keep it or choose another. Check the server key, confirm the login, accept the license agreement and allow the install."
+        ],
+        [
+          "sub",
+          "Open the chosen UDP port in the provider's external firewall, if it has one. If <code>ufw<\/code> is active on the server, the wizard opens the port there itself."
+        ],
+        [
+          "sub",
+          "If the server has 1 GB of memory or less and no swap on, the wizard makes a 1 GB swap file, <code>/swapfile<\/code>, before the core's first start — as long as the disk keeps at least 2 GB free beside it. If that fails, the wizard says why and goes on with the install."
+        ],
+        [
+          "sub",
+          "To try the terminal without exchange keys of your own first, tick Demo mode in the new-core card on the wizard's first screen. The core starts on the Moonbot Demo settings — Moonbot's demo account on Binance, trading in the emulator, no trade goes to the exchange — and the wizard skips the exchange and keys step."
+        ],
+        [
+          "sub",
+          "After the install, choose the exchange and enter its API keys in the wizard. Add the VPS IP address to the exchange API key's allowed-IP list. The wizard saves the connection in the terminal itself and checks that the core is reachable."
+        ],
+        [
+          "warn",
+          "If the wizard reports an exchange login error after installation, do not run the install again. Check the VPS IP address in the API key's allowed-IP list and the key's permissions, then fix the keys or retry the login in the wizard. If the connection is established but settings have not arrived yet, wait for them — the trading-mode switch becomes available once they arrive."
+        ],
+        [
+          "group",
+          "Moving an existing core to a Linux server"
+        ],
+        [
+          "sub",
+          "Choose to move a core, pick an already connected core and enter the VPS details as above. The wizard carries over the settings, strategies and history, stops the old core before starting the new one, and switches the terminal to the new address itself."
+        ],
+        [
+          "note",
+          "Open the chosen UDP port in the external firewall and add the new VPS IP address to the exchange API key's allowed-IP list."
+        ],
+        [
+          "group",
+          "An existing Moonbot core by its key"
+        ],
+        [
+          "sub",
+          "Choose to connect by key and paste the existing core's key. The wizard adds the core to the saved settings and checks the connection itself. The manual way to get a key from Windows Moonbot is below."
+        ],
+        [
+          "group",
+          "Manual Windows Moonbot setup"
+        ],
+        [
+          "warn",
+          "The order matters: the key carries the port and mode inside it. Set <code>Port<\/code>, the mode and the version <b>before<\/b> <code>Copy Key<\/code> — a key copied earlier is stale."
+        ],
+        [
+          "sub",
+          "Open the core's UDP port for inbound traffic. On Windows:"
+        ],
+        [
+          "code",
+          "netsh advfirewall firewall add rule name=\"MoonBot-UDP-3000\" dir=in action=allow protocol=UDP localport=3000"
+        ],
+        [
+          "note",
+          "If the provider has an external firewall, open the same UDP port there too."
+        ],
+        [
+          "sub",
+          "Open the <code>Moon Proto<\/code> settings:"
+        ],
+        [
+          "path",
+          [
+            "green dot, bottom left",
+            "<code>Info<\/code>",
+            "<code>Moon Kernel<\/code> row → <code>Settings<\/code>",
+            "<code>Moon Proto<\/code>, <code>Settings<\/code> tab"
+          ]
+        ],
+        [
+          "sub",
+          "If the <code>Key:<\/code> row shows a dash, press <code>New Key<\/code> first — that button resets a tick and a port that are not applied yet."
+        ],
+        [
+          "sub",
+          "Tick <code>Kernel (VPS)<\/code>."
+        ],
+        [
+          "sub",
+          "Set <code>Port<\/code> (default <code>3000<\/code>)."
+        ],
+        [
+          "sub",
+          "Choose the version with the <code>V0<\/code> / <code>V1<\/code> / <code>V2<\/code> radio buttons."
+        ],
+        [
+          "note",
+          "Moonbot creates a <code>V0<\/code> key by default. Unless you change the version before <code>Copy Key<\/code>, the terminal reads <code>V0<\/code> from the key."
+        ],
+        [
+          "sub",
+          "Press <code>Apply<\/code> — a green \"Kernel activated on port …\" appears."
+        ],
+        [
+          "sub",
+          "On the <code>Key:<\/code> row press <code>Copy Key<\/code>."
+        ],
+        [
+          "group",
+          "Adding the key manually in the terminal"
+        ],
+        [
+          "sub",
+          "Press <code>+ Add core (to \"default\")<\/code> — a row appears."
+        ],
+        [
+          "sub",
+          "Paste the key into the Key field with the clipboard button."
+        ],
+        [
+          "note",
+          "Host and port are not entered separately — they are inside the key and show in grey in the Address:port column."
+        ],
+        [
+          "group",
+          "Core and terminal on one local network"
+        ],
+        [
+          "p",
+          "The key carries the core machine's public address, and many home routers do not let a computer inside the network reach its own public address — there is no connection. Type the core machine's local address into the Address:port column, for example <code>192.168.1.20<\/code> (the port comes from the key). There is no need to re-export the key."
+        ],
+        [
+          "note",
+          "No router port forwarding is needed here, but the firewall rule on the core machine is (the step above). Moonbot's port check measures reachability from outside and may complain even though the connection from the local network works."
+        ],
+        [
+          "note",
+          "The same column helps when the key's address is wrong or missing (the field is highlighted in yellow), or your ISP changed the IP: type an address, address:port, <code>:port<\/code> or a DDNS name. A new key does not overwrite the field, and its cross returns to the key's address."
+        ],
+        [
+          "note",
+          "By default the station connects to the core on the key's address. The cloud glyph beside a filled field hands it the typed address — turn it on for a corrected public address or a DDNS name, not for an address of your local network, which the station's server cannot reach."
+        ],
+        [
+          "p",
+          "About 25 cores want roughly a third of a whole non-burstable machine and a few hundred MB free on a 1 GB box. A 10% baseline on a burstable CPU is below that. If the station status comes back with <code>0 min<\/code>, check the remaining CPU credits and <code>killed<\/code> / <code>oom<\/code> in the service journal."
+        ]
+      ]
+    ]
+  },
+  {
+    "ru": [
+      "При ручном добавлении отметьте, что принимать",
+      "Флажки в строке ядра:",
+      [
+        [
+          "terms",
+          [
+            [
+              "Акт",
+              "подключаться вообще."
+            ],
+            [
+              "Данные",
+              "колонки <code>Ord<\/code> / <code>Det<\/code> / <code>Rep<\/code> / <code>Bal<\/code> / <code>Str<\/code> / <code>Log<\/code> / <code>Alr<\/code> / <code>Arb<\/code> фильтруют, что вы принимаете от этого ядра."
+            ]
+          ]
+        ]
+      ]
+    ],
+    "en": [
+      "When adding manually, choose what to accept",
+      "Checkboxes on the core's row:",
+      [
+        [
+          "terms",
+          [
+            [
+              "Act",
+              "connect at all."
+            ],
+            [
+              "Data",
+              "the <code>Ord<\/code> / <code>Det<\/code> / <code>Rep<\/code> / <code>Bal<\/code> / <code>Str<\/code> / <code>Log<\/code> / <code>Alr<\/code> / <code>Arb<\/code> columns filter what you accept from that core."
+            ]
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "ru": [
+      "При ручном добавлении нажмите «Сохранить»",
+      "Мастер сохраняет подключение сам. Если добавляете строку вручную, до сохранения ядро не подключается. После — статус проходит путь:",
+      [
+        [
+          "status",
+          [
+            "Нет данных (сохраните настройки для подключения)",
+            "Подключение…",
+            "Подключено"
+          ]
+        ],
+        [
+          "p",
+          "Ключи уезжают в <code>servers.enc<\/code>, зашифрованные ключом из хранилища ОС."
+        ]
+      ]
+    ],
+    "en": [
+      "When adding manually, press Save",
+      "The wizard saves the connection itself. If you add a row manually, the core does not connect until you save. After that the status moves along:",
+      [
+        [
+          "status",
+          [
+            "No data (save settings to connect)",
+            "Connecting…",
+            "Connected"
+          ]
+        ],
+        [
+          "p",
+          "Keys go into <code>servers.enc<\/code>, encrypted with a key from the OS keyring."
+        ]
+      ]
+    ]
+  },
+  {
+    "ru": [
+      "Включите Mini App",
+      "Mini App не ставится отдельно: оно выключено, пока вы его не включите. Адрес веб-приложения в @BotFather вставлять не нужно — терминал публикует кнопку сам.",
+      [
+        [
+          "group",
+          "На этом компьютере"
+        ],
+        [
+          "path",
+          [
+            "<code>Настройки<\/code>",
+            "<code>Telegram<\/code>",
+            "<code>Бот Telegram<\/code>",
+            "<code>Mini App<\/code>"
+          ]
+        ],
+        [
+          "sub",
+          "Поставьте галку <code>Включить Mini App<\/code> и нажмите <code>Сохранить<\/code> в окне настроек. Пока не сохраните, строка: <code>Есть изменения. Нажмите «Сохранить», чтобы применить их.<\/code>"
+        ],
+        [
+          "status",
+          [
+            "Подготавливаем Mini App. Дождитесь готовности, затем нажмите «Открыть» в боте.",
+            "Готово. Откройте Mini App кнопкой в своём боте."
+          ]
+        ],
+        [
+          "note",
+          "Если не вышло, строка остаётся <code>Не удалось открыть доступ к Mini App. Проверьте интернет; повторная попытка выполняется автоматически.<\/code> Повтор идёт сам. Туннель ставить не нужно."
+        ],
+        [
+          "p",
+          "Бота ещё нет: отправьте <code>/newbot<\/code> в @BotFather, вставьте <code>Токен бота<\/code> и нажмите <code>Сохранить<\/code>. Дождитесь <code>Бот подключён<\/code>, нажмите <code>Получить код привязки<\/code> и отправьте команду <code>/pair<\/code> боту в личном чате. Код действует 10 минут и только один раз."
+        ],
+        [
+          "p",
+          "Терминал сам ставит кнопку меню <code>Открыть<\/code> рядом с полем сообщения, в каждом привязанном личном чате. Кнопка может отстать примерно на полминуты после строки готовности. <code>/miniapp<\/code> отвечает сразу той же кнопкой <code>Открыть<\/code> под сообщением. Терминал должен оставаться запущенным."
+        ],
+        [
+          "note",
+          "<code>Скопировать адрес Mini App<\/code>, открытый в обычном браузере, загружает страницу и затем показывает <code>Терминал недоступен. Туннель или сам терминал выключен.<\/code> Группе приходит <code>Доступ запрещён.<\/code> Один токен работает в одном месте: строка конфликта называет другой терминал или станцию."
+        ],
+        [
+          "group",
+          "Когда станция уже настроена"
+        ],
+        [
+          "p",
+          "Галки на этом компьютере больше нет. Та же вкладка пишет: <code>Бот работает на станции на сервере Linux. Установка, состояние и действия станции — во вкладке «Станция».<\/code> Блок Mini App называется <code>Mini App на сервере<\/code> — он виден, когда станция уже сообщила бота. Переключение применяется сразу и перезапускает станцию. Подсказка говорит, что вход идёт через туннель Cloudflare и Mini App не откроется там, где Cloudflare заблокирован. Круглосуточно без этого терминала — вкладка <code>Станция<\/code>, кнопка <code>Установить<\/code>. Экран подтверждения уже перечисляет, что установка меняет на сервере."
+        ]
+      ]
+    ],
+    "en": [
+      "Turn on the Mini App",
+      "Mini App is not a separate install: it stays off until you turn it on. Do not paste a web-app address into @BotFather — the terminal publishes the button itself.",
+      [
+        [
+          "group",
+          "On this computer"
+        ],
+        [
+          "path",
+          [
+            "<code>Settings<\/code>",
+            "<code>Telegram<\/code>",
+            "<code>Telegram bot<\/code>",
+            "<code>Mini App<\/code>"
+          ]
+        ],
+        [
+          "sub",
+          "Tick <code>Enable Mini App<\/code> and press <code>Save<\/code> in the settings window. Until you save, the line is <code>Changes pending. Press Save to apply them.<\/code>"
+        ],
+        [
+          "status",
+          [
+            "Preparing Mini App. Once ready, press Open in the bot.",
+            "Ready. Open Mini App using the button in your bot."
+          ]
+        ],
+        [
+          "note",
+          "If it fails, the line stays <code>Could not make Mini App available. Check your internet connection; retrying automatically.<\/code> The retry runs by itself. There is no tunnel to install."
+        ],
+        [
+          "p",
+          "No bot yet: send <code>/newbot<\/code> to @BotFather, paste the <code>Bot token<\/code> and press <code>Save<\/code>. Wait for <code>Bot connected<\/code>, press <code>Get pairing code<\/code> and send the <code>/pair<\/code> command to the bot in a private chat. The code works once and expires after 10 minutes."
+        ],
+        [
+          "p",
+          "The terminal itself sets the menu button <code>Open<\/code> beside the message field, in each paired private chat. The button can lag by about half a minute after the ready line. <code>/miniapp<\/code> answers at once with the same <code>Open<\/code> button under the message. Keep the terminal running."
+        ],
+        [
+          "note",
+          "<code>Copy Mini App address<\/code> opened in an ordinary browser loads the page and then shows <code>The terminal could not be reached. The tunnel or the terminal is down.<\/code> A group gets <code>Access denied.<\/code> One token runs in one place: the conflict line names the other terminal or the station."
+        ],
+        [
+          "group",
+          "When a station is already set up"
+        ],
+        [
+          "p",
+          "The checkbox on this computer is gone. The same tab says <code>The bot runs on the station on a Linux server. The station's install, status and actions are in the Station tab.<\/code> The Mini App box is <code>Mini App on the server<\/code>, shown once the station has reported the bot. It applies at once and restarts the station. Its hint says the entrance is a Cloudflare tunnel and the Mini App will not open where Cloudflare is blocked. Round the clock without this terminal is the <code>Station<\/code> tab, button <code>Install<\/code>. The confirm screen already lists what the install changes on the server."
+        ]
+      ]
+    ]
+  }
+];
+
+const PANELS = [
+  {
+    "k": "Orders",
+    "t": "tab.orders",
+    "ru": "Таблица открытых ордеров группы: фильтры, сортировка, переход на график по строке.",
+    "en": "The group's open-order table: filters, sorting, jump to the chart from a row."
+  },
+  {
+    "k": "Assets",
+    "t": "tab.assets",
+    "ru": "Балансы и позиции группы, переводы между кошельками. Внизу — сумма видимых строк и капитал по области.",
+    "en": "The group's balances and positions, plus wallet transfers. The footer carries the visible-row sum and the scope's equity."
+  },
+  {
+    "k": "Report",
+    "t": "tab.report",
+    "ru": "Закрытые сделки из локальной базы с фильтрами и выгрузкой в CSV, плюс ещё открытые позиции.",
+    "en": "Closed trades from the local database with filters and CSV export, plus still-open positions."
+  },
+  {
+    "k": "Alerts",
+    "t": "tab.alerts",
+    "ru": "Все фигуры на графиках группы — и свои, и нарисованные ядром. Отсюда фигура ставится на сигнал.",
+    "en": "Every chart figure across the group — yours and the ones the core drew. This is where a figure gets armed as an alert."
+  },
+  {
+    "k": "News",
+    "t": "tab.news",
+    "ru": "Новостная лента группы, склеенная и очищенная от дублей по всем ядрам.",
+    "en": "The group's news feed, merged and deduplicated across every core."
+  },
+  {
+    "k": "CoreStatus",
+    "t": "tab.core_status",
+    "ru": "Состояние подключения и ресурсы по каждому ядру: что именно делает запуск и сколько он занял.",
+    "en": "Connection state and resources per core: what startup is doing and how long it took."
+  },
+  {
+    "k": "Log",
+    "t": "tab.log",
+    "ru": "Лог: живой или из файла, поиск, режим «только ошибки», выбор источника — локальный, группа, все ядра.",
+    "en": "Log: live or file-backed, search, an errors-only mode, and a source picker — local, group, all cores."
+  },
+  {
+    "k": "Detects",
+    "t": "tab.detects",
+    "ru": "Лента детектов карточками. Живёт только в доке — открепить нельзя.",
+    "en": "The detection ribbon as cards. Docked only — it cannot be detached."
+  },
+  {
+    "k": "ChartTabs",
+    "t": "tab.charts",
+    "ru": "Центральная область графиков. Вкладки откалываются в отдельные окна как и панели.",
+    "en": "The central chart area. Its tabs pop out into separate windows just like panels."
+  }
+];
+
+const WINDOWS = [
+  {
+    "ru": [
+      "Монитор прибыли",
+      "Отдельное независимое окно с прибылью. Не имеет кнопки на панели задач — вернуться к нему можно кнопкой в тулбаре или через Alt+Tab."
+    ],
+    "en": [
+      "Profit Monitor",
+      "A standalone independent window showing profit. It carries no taskbar button — return to it from the toolbar button or via Alt+Tab."
+    ]
+  },
+  {
+    "ru": [
+      "Скринер",
+      "Одно окно с таблицей всех рынков подключённых бирж. В подвале — фильтры по монете и объёму и два списка с галочками: по типу рынка (спот, фьючерсы) и по тому, торгуется ли монета на своей бирже на обоих типах рынка или только на одном."
+    ],
+    "en": [
+      "Screener",
+      "A single window with a table of every market on the connected exchanges. The footer holds the coin and volume filters and two checklists: one by market kind (spot, futures) and one by whether a coin trades on both market kinds of its exchange or on one only."
+    ]
+  },
+  {
+    "ru": [
+      "Стратегии",
+      "Дерево стратегий каждого подключённого ядра: версии, разделы схемы, параметры. Дерево фильтруется по бирже, причём фильтр отбирает ядра, а не строки."
+    ],
+    "en": [
+      "Strategies",
+      "The strategy tree of every connected core: versions, schema sections, parameters. The tree filters by exchange — and that filter picks cores, not rows."
+    ]
+  },
+  {
+    "ru": [
+      "Аналитика",
+      "Сводка, Календарь и Тюнинг стратегий. Тюнер всегда работает в пределах выбранных серверов и стратегий — по всему отчёту он не ищет принципиально."
+    ],
+    "en": [
+      "Analytics",
+      "Summary, Calendar and Strategy Tuning. The tuner is always scoped to the selected servers and strategies — searching the whole report is deliberately not a thing."
+    ]
+  },
+  {
+    "ru": [
+      "Настройки",
+      "Шесть вкладок: Подключения, Telegram, Станция, Хоткеи, Интерфейс (внутри — Линии и Бейджи), Общие (внутри — Хранилище и Звуки сделок). Станцию ставят кнопкой «Установить» на вкладке «Станция»."
+    ],
+    "en": [
+      "Settings",
+      "Six tabs: Connections, Telegram, Station, Hotkeys, Interface (holding Lines and Badges), General (holding Storage and Trade sounds). The station is installed with Install on the Station tab."
+    ]
+  }
+];
+
+const HOTKEYS = [
+  {
+    "cat": {
+      "ru": "Размеры и продажи",
+      "en": "Sizes and sells"
+    },
+    "rows": [
+      [
+        "F1 … F6",
+        {
+          "ru": "Выбрать размер ручного ордера 1–6",
+          "en": "Select manual order size 1–6"
+        }
+      ],
+      [
+        "Shift+F7 … Shift+F12",
+        {
+          "ru": "Выбрать фиксированную продажу S1–S6",
+          "en": "Select fixed sell S1–S6"
+        }
+      ]
+    ]
+  },
+  {
+    "cat": {
+      "ru": "Торговые команды",
+      "en": "Trading commands"
+    },
+    "rows": [
+      [
+        "Alt+1",
+        {
+          "ru": "Новый лонг",
+          "en": "New Long"
+        }
+      ],
+      [
+        "Alt+3",
+        {
+          "ru": "Новый шорт",
+          "en": "New Short"
+        }
+      ],
+      [
+        "Alt+Z",
+        {
+          "ru": "Отменить покупку",
+          "en": "Cancel Buy"
+        }
+      ],
+      [
+        "Alt+A",
+        {
+          "ru": "Отменить все покупки",
+          "en": "Cancel All Buys"
+        }
+      ],
+      [
+        "Alt+5",
+        {
+          "ru": "Паник-селл одной позиции",
+          "en": "Panic Sell One"
+        }
+      ],
+      [
+        "Alt+6",
+        {
+          "ru": "Паник-селл",
+          "en": "Panic Sell"
+        }
+      ],
+      [
+        "Alt+E",
+        {
+          "ru": "Объединить продажи",
+          "en": "Join Sells"
+        }
+      ],
+      [
+        "Alt+C",
+        {
+          "ru": "Разбить ордер на 3 части",
+          "en": "Split order into 3 parts"
+        }
+      ],
+      [
+        "Ctrl+X",
+        {
+          "ru": "Разбить ордер на N частей",
+          "en": "Split order into N parts"
+        }
+      ],
+      [
+        "Ctrl+S",
+        {
+          "ru": "Продажи в прямоугольник",
+          "en": "Sells to rectangle"
+        }
+      ]
+    ]
+  },
+  {
+    "cat": {
+      "ru": "Сдвиг ордеров",
+      "en": "Shifting orders"
+    },
+    "rows": [
+      [
+        "Shift+↑ / Shift+↓",
+        {
+          "ru": "Сдвинуть покупку на ±1%",
+          "en": "Shift buy by ±1%"
+        }
+      ],
+      [
+        "Alt+↑ / Alt+↓",
+        {
+          "ru": "Сдвинуть продажу на ±1%",
+          "en": "Shift sell by ±1%"
+        }
+      ]
+    ]
+  },
+  {
+    "cat": {
+      "ru": "График и фигуры",
+      "en": "Chart and figures"
+    },
+    "rows": [
+      [
+        "Alt+F",
+        {
+          "ru": "Переключить графики",
+          "en": "Switch charts"
+        }
+      ],
+      [
+        "Ctrl+Q / Ctrl+W",
+        {
+          "ru": "Масштаб + / −",
+          "en": "Scale + / −"
+        }
+      ],
+      [
+        "Ctrl+→",
+        {
+          "ru": "Центрировать все графики по цене и вернуть Live",
+          "en": "Center every chart on the price and return to Live"
+        }
+      ],
+      [
+        "Ctrl+H",
+        {
+          "ru": "Горизонтальная линия",
+          "en": "Draw horizontal line"
+        }
+      ],
+      [
+        "Ctrl+L",
+        {
+          "ru": "Отрезок",
+          "en": "Draw segment"
+        }
+      ],
+      [
+        "Ctrl+T",
+        {
+          "ru": "Треугольник",
+          "en": "Draw triangle"
+        }
+      ],
+      [
+        "Ctrl+K",
+        {
+          "ru": "Канал",
+          "en": "Draw channel"
+        }
+      ],
+      [
+        "Alt+D",
+        {
+          "ru": "Следующий инструмент рисования, режим не выключается",
+          "en": "Next drawing tool, the mode stays on"
+        }
+      ],
+      [
+        "Ctrl+B",
+        {
+          "ru": "Поставить фигуру на сигнал",
+          "en": "Arm the figure as an alert"
+        }
+      ],
+      [
+        "Ctrl+F10",
+        {
+          "ru": "Скопировать график в буфер — только Windows, на диск ничего не пишется",
+          "en": "Copy the chart to the clipboard — Windows only, nothing is written to disk"
+        }
+      ]
+    ]
+  },
+  {
+    "cat": {
+      "ru": "Встроенные, не переназначаются",
+      "en": "Built-in, not rebindable"
+    },
+    "rows": [
+      [
+        "Wheel",
+        {
+          "ru": "Зум по времени",
+          "en": "Zoom by time"
+        }
+      ],
+      [
+        "Ctrl+Shift+Wheel",
+        {
+          "ru": "Супер-зум по времени до 0,6 секунды",
+          "en": "Super zoom by time down to 0.6 seconds"
+        }
+      ],
+      [
+        "Shift+Wheel / Alt+Wheel",
+        {
+          "ru": "Прокрутка графика влево-вправо",
+          "en": "Pan the chart left and right"
+        }
+      ],
+      [
+        "Shift+Middle click",
+        {
+          "ru": "Синхронизировать масштаб по времени со всеми графиками окна",
+          "en": "Sync the time scale across every chart in the window"
+        }
+      ],
+      [
+        "Escape",
+        {
+          "ru": "Закрыть активный Main-график (режим рисования не выключает)",
+          "en": "Close the active Main chart (does not leave draw mode)"
+        }
+      ],
+      [
+        "Shift+Escape",
+        {
+          "ru": "Закрыть все Main-графики во всех группах",
+          "en": "Close every Main chart in every group"
+        }
+      ],
+      [
+        "Tab / Delete",
+        {
+          "ru": "На линии ордера на вход — отменить его; зажать и провести мышью — снять все входы под курсором; с выделенной фигурой Delete удаляет фигуру",
+          "en": "Over an entry order line — cancel it; hold and sweep to cancel every entry the pointer crosses; with a figure selected, Delete removes the figure"
+        }
+      ],
+      [
+        "Ctrl+Shift+F10",
+        {
+          "ru": "Вернуть все окна на экран",
+          "en": "Reset every window position onscreen"
+        }
+      ]
+    ]
+  }
+];
+
+/* ------------------------------------------------------------------
+   Свечи. Детерминированный ряд (свой LCG вместо Math.random),
+   чтобы картинка не прыгала между перерисовками.
+   ------------------------------------------------------------------ */
+function drawChart(svg){
+  if(!svg) return;
+  const W=420, PLOT_TOP=6, PLOT_BOT=168, VOL_TOP=176, VOL_BOT=198;
+  const N=54, step=W/N, bw=Math.max(2, step*0.56);
+
+  let seed=20240917;
+  const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
+
+  // случайное блуждание с восходящим трендом; нормируется на всю высоту плота
+  const raw=[]; let px=0.5;
+  for(let i=0;i<N;i++){
+    const o=px;
+    const c=o + 0.0055 + (rnd()-0.5)*0.075 + 0.022*Math.sin(i/6.3);
+    raw.push({o,c,hi:Math.max(o,c)+rnd()*0.034,lo:Math.min(o,c)-rnd()*0.034,v:0.22+rnd()*0.78});
+    px=c;
+  }
+  let lo=Infinity, hi=-Infinity;
+  raw.forEach(b=>{ lo=Math.min(lo,b.lo); hi=Math.max(hi,b.hi); });
+  const pad=(hi-lo)*0.06, span=(hi-lo)+pad*2;
+  const norm=v=>(v-(lo-pad))/span;
+  const bars=raw.map(b=>({o:norm(b.o),c:norm(b.c),hi:norm(b.hi),lo:norm(b.lo),v:b.v}));
+
+  const y = t => PLOT_BOT - t*(PLOT_BOT-PLOT_TOP);
+
+  let s = `<g stroke="var(--row-line)" stroke-width=".5">`;
+  for(let g=1; g<=4; g++){ const gy=PLOT_TOP+(PLOT_BOT-PLOT_TOP)*g/5; s+=`<line x1="0" y1="${gy}" x2="${W}" y2="${gy}"/>`; }
+  s += `</g>`;
+
+  // объёмы
+  s += `<g>`;
+  bars.forEach((b,i)=>{
+    const x=i*step+(step-bw)/2, h=(VOL_BOT-VOL_TOP)*b.v;
+    s+=`<rect x="${x.toFixed(1)}" y="${(VOL_BOT-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="var(--${b.c>=b.o?'green':'red'})" opacity=".45"/>`;
+  });
+  s += `</g>`;
+
+  // свечи
+  s += `<g>`;
+  bars.forEach((b,i)=>{
+    const cx=i*step+step/2, x=i*step+(step-bw)/2;
+    const col=`var(--${b.c>=b.o?'green':'red'})`;
+    const yo=y(b.o), yc=y(b.c);
+    const top=Math.min(yo,yc), h=Math.max(1, Math.abs(yc-yo));
+    s+=`<line x1="${cx.toFixed(1)}" y1="${y(b.hi).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y(b.lo).toFixed(1)}" stroke="${col}" stroke-width=".8"/>`;
+    s+=`<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${col}"/>`;
+  });
+  s += `</g>`;
+
+  // ордерные линии: покупка, тейк, стоп
+  const last = bars[bars.length-1].c;
+  s += `<line x1="0" y1="${y(last).toFixed(1)}" x2="${W}" y2="${y(last).toFixed(1)}" stroke="var(--amber)" stroke-width="1" stroke-dasharray="4 3"/>`;
+  s += `<line x1="${(W*0.42).toFixed(0)}" y1="${y(0.72).toFixed(1)}" x2="${W}" y2="${y(0.72).toFixed(1)}" stroke="var(--text-soft)" stroke-width="1"/>`;
+  s += `<line x1="${(W*0.58).toFixed(0)}" y1="${y(0.16).toFixed(1)}" x2="${W}" y2="${y(0.16).toFixed(1)}" stroke="var(--yellow)" stroke-width="1"/>`;
+
+  // закрытые сделки: вверх — покупка, вниз — продажа
+  const marks=[[7,1],[13,0],[21,1],[27,0],[34,1],[41,0],[46,1]];
+  marks.forEach(([i,buy])=>{
+    const b=bars[i], cx=i*step+step/2;
+    const yy = buy ? y(b.lo)+7 : y(b.hi)-7;
+    s += buy
+      ? `<path d="M${cx.toFixed(1)} ${(yy-5).toFixed(1)} l4 6 -8 0 z" fill="var(--green)"/>`
+      : `<path d="M${cx.toFixed(1)} ${(yy+5).toFixed(1)} l4 -6 -8 0 z" fill="var(--orange)"/>`;
+  });
+
+  svg.innerHTML = s;
+}
+
+function drawCharts(){
+  $$(".chartsvg").forEach(drawChart);
+}
+
+/* ------------------------------------------------------------------ */
+let lang = "en";
+let mode = DEFAULT_MODE;
+let picked = null;
+
+const $  = (s,r)=> (r||document).querySelector(s);
+const $$ = (s,r)=> Array.from((r||document).querySelectorAll(s));
+const modeTable = ()=> MODES[mode] || MODES[DEFAULT_MODE];
+const zonesOf = ()=> modeTable().zones;
+const orderOf = ()=> modeTable().order;
+const activeApp = ()=> $(`.app-map[data-mode="${mode}"]`);
+
+function syncModeChrome(){
+  $$("[data-mode-lead]").forEach(el=>{
+    const spec = MODES[el.dataset.modeLead];
+    if(spec) el.textContent = spec.lead[lang];
+  });
+  $$(".mode-opt").forEach(lab=>{
+    const input = lab.querySelector("input");
+    const spec = input && MODES[input.value];
+    if(!spec) return;
+    lab.title = spec.tip[lang];
+    const label = lab.querySelector(".mode-label");
+    if(label) label.textContent = spec.label[lang];
+  });
+  const group = $(".mode-switch");
+  if(group && T["map.mode_group"]) group.setAttribute("aria-label", T["map.mode_group"][lang]);
+  $$(".z[data-zone]").forEach(el=>{
+    const map = el.closest(".app-map");
+    const table = map && MODES[map.dataset.mode];
+    const z = table && table.zones[el.dataset.zone];
+    if(z) el.setAttribute("aria-label", `${z.n}. ${z[lang][0]}`);
+  });
+}
+
+function currentMode(){
+  const checked = $('.tour-mode-input[name="tour-mode"]:checked');
+  return (checked && MODES[checked.value]) ? checked.value : DEFAULT_MODE;
+}
+
+function applyMode(next, fromUser){
+  if(!MODES[next]) next = DEFAULT_MODE;
+  mode = next;
+  const radio = document.getElementById("mode-" + mode);
+  if(radio && !radio.checked) radio.checked = true;
+  $$(".app-map").forEach(app=>{
+    const on = app.dataset.mode === mode;
+    if("inert" in app) app.inert = !on;
+    app.setAttribute("aria-hidden", String(!on));
+  });
+  if(picked && !zonesOf()[picked]) picked = null;
+  pick(picked);
+  if(fromUser){
+    const hash = "#map-" + mode;
+    if(location.hash !== hash) history.replaceState(null, "", hash);
+  }
+}
+
+/* Quick-start blocks. Every text arrives from the generator as safe HTML;
+   only `code` is raw and escaped here. Sub-steps number as "3.1, 3.2, ..."
+   across the whole step so a reader can say where they are. */
+function stepBlocks(n, blocks){
+  let sub = 0, out = "", list = false;
+  const close = ()=>{ if(list){ out += "</ol>"; list = false; } };
+  for(const [kind, v] of blocks){
+    if(kind === "sub"){
+      if(!list){ out += `<ol class="subs">`; list = true; }
+      out += `<li><span class="sn">${n}.${++sub}</span><span>${v}</span></li>`;
+      continue;
+    }
+    close();
+    if(kind === "group") out += `<h5 class="sgroup">${v}</h5>`;
+    else if(kind === "p") out += `<p>${v}</p>`;
+    else if(kind === "note" || kind === "warn")
+      out += `<div class="callout ${kind}"><b>${esc(T["qs." + kind][lang])}</b><span>${v}</span></div>`;
+    else if(kind === "code")
+      out += `<div class="cmd"><div class="chead"><button type="button" class="copy" data-copy>${esc(T["qs.copy"][lang])}</button></div>`
+        + `<pre><code>${esc(v)}</code></pre></div>`;
+    else if(kind === "path")
+      out += `<ol class="crumbs">${v.map(c=>`<li>${c}</li>`).join("")}</ol>`;
+    else if(kind === "status")
+      out += `<ol class="status">${v.map(c=>`<li>${c}</li>`).join("")}</ol>`;
+    else if(kind === "terms")
+      out += `<dl class="terms">${v.map(([t,d])=>`<div><dt>${t}</dt><dd>${d}</dd></div>`).join("")}</dl>`;
+  }
+  close();
+  return out;
+}
+
+document.addEventListener("click", e=>{
+  const btn = e.target.closest && e.target.closest("[data-copy]");
+  if(!btn || !navigator.clipboard) return;
+  const text = btn.closest(".cmd").querySelector("code").textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    btn.textContent = T["qs.copied"][lang];
+    setTimeout(()=>{ btn.textContent = T["qs.copy"][lang]; }, 1600);
+  });
+});
+
+function render(){
+  document.documentElement.lang = lang;
+
+  $$("[data-i18n]").forEach(el=>{
+    const v = T[el.dataset.i18n];
+    if(v) el.textContent = v[lang];
+  });
+  $$("[data-lang]").forEach(b=> b.setAttribute("aria-pressed", String(b.dataset.lang===lang)));
+  syncModeChrome();
+
+  const STATS = [
+  [
+    "9",
+    {
+      "ru": "панелей дока",
+      "en": "dock panels"
+    }
+  ],
+  [
+    "5",
+    {
+      "ru": "отдельных окон",
+      "en": "separate windows"
+    }
+  ],
+  [
+    "32",
+    {
+      "ru": "горячих клавиш",
+      "en": "hotkeys"
+    }
+  ],
+  [
+    "8",
+    {
+      "ru": "языка интерфейса",
+      "en": "interface languages"
+    }
+  ]
+];
+  $("#stats").innerHTML = STATS.map(([v,l])=>
+    `<div class="stat"><b>${esc(v)}</b><span>${esc(l[lang])}</span></div>`
+  ).join("");
+
+  // шаги
+  $("#steps").innerHTML = STEPS.map((s,i)=>{
+    const [title, body, blocks] = s[lang];
+    return `<div class="step"><div class="n">${i+1}</div><div class="sbody"><h4>${esc(title)}</h4>`
+      + (body ? `<p>${body}</p>` : "") + stepBlocks(i+1, blocks) + `</div></div>`;
+  }).join("");
+
+  // панели
+  $("#panels-cards").innerHTML = PANELS.map(p=>
+    `<div class="card"><h4>${esc(T[p.t][lang])} <span class="key">${esc(p.k)}</span></h4><p>${esc(p[lang])}</p></div>`
+  ).join("");
+
+  // окна
+  $("#windows-cards").innerHTML = WINDOWS.map(w=>
+    `<div class="card"><h4>${esc(w[lang][0])}</h4><p>${esc(w[lang][1])}</p></div>`
+  ).join("");
+
+  // хоткеи — по группам, свёрнуто; открытые группы переживают смену языка
+  const open = new Set(
+    $$("#hk-body details[open]").map(d=> d.dataset.g)
+  );
+  $("#hk-body").innerHTML = HOTKEYS.map((g,i)=>
+    `<details class="hkg" data-g="${i}"${open.has(String(i)) ? " open" : ""}>` +
+      `<summary><span class="cap">${esc(g.cat[lang])}</span>` +
+      `<span class="cnt">${g.rows.length}</span></summary>` +
+      `<table class="hk"><tbody>` +
+      g.rows.map(r=>`<tr><td style="width:1%"><kbd>${esc(r[0])}</kbd></td><td>${esc(r[1][lang])}</td></tr>`).join("") +
+      `</tbody></table>` +
+    `</details>`
+  ).join("");
+
+  showZone(picked);
+}
+
+function showZone(key){
+  const table = zonesOf();
+  const ORDER = orderOf();
+  if(!key || !table[key]){
+    $("#rail-tag").innerHTML = `<span>${esc(T["rail.pick"][lang])}</span>`;
+    $("#rail-h").textContent = T["rail.h"][lang];
+    $("#rail-p").textContent = T["rail.p"][lang];
+    $("#rail-src").textContent = "";
+    return;
+  }
+  const z = table[key];
+  $("#rail-tag").innerHTML = `<i>${z.n}</i><span>${esc(T["rail.zone"][lang])} ${z.n} / ${ORDER.length}</span>`;
+  $("#rail-h").textContent = z[lang][0];
+  $("#rail-p").textContent = z[lang][1];
+  $("#rail-src").innerHTML = `<em>${esc(T["rail.source"][lang])}:</em> ${esc(z.src)}`;
+}
+
+function pick(key){
+  picked = key;
+  const app = activeApp();
+  $$(".app-map .z").forEach(el=>{
+    const on = app && el.closest(".app-map") === app && el.dataset.zone===key;
+    el.setAttribute("aria-current", String(!!on));
+  });
+  showZone(key);
+}
+
+/* наведение показывает зону, не закрепляя её; уход возвращает закреплённую */
+$$(".z[data-zone]").forEach(el=>{
+  const k = el.dataset.zone;
+  const enter = ()=>{
+    const map = el.closest(".app-map");
+    if(map && map.dataset.mode !== mode) return;
+    showZone(k);
+  };
+  el.addEventListener("click", ()=> pick(k));
+  el.addEventListener("focus", ()=> pick(k));
+  el.addEventListener("mouseenter", enter);
+  el.addEventListener("mouseleave", ()=> showZone(picked));
+  if(el.tagName !== "BUTTON"){
+    el.addEventListener("keydown", e=>{
+      if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pick(k); }
+    });
+  }
+});
+
+function stepZone(d){
+  const ORDER = orderOf();
+  const i = picked ? ORDER.indexOf(picked) : -1;
+  const n = (i + d + ORDER.length * 2) % ORDER.length;
+  pick(ORDER[d > 0 && i < 0 ? 0 : n]);
+  const app = activeApp();
+  const el = app && app.querySelector('.z[data-zone="' + picked + '"]');
+  if(el && el.focus) el.focus({preventScroll:true});
+}
+$("#prev").addEventListener("click", ()=> stepZone(-1));
+$("#next").addEventListener("click", ()=> stepZone(1));
+
+$("#showall").addEventListener("click", e=>{
+  const next = e.currentTarget.getAttribute("aria-pressed") !== "true";
+  $$(".app-map").forEach(app=> app.classList.toggle("reveal", next));
+  e.currentTarget.setAttribute("aria-pressed", String(next));
+});
+
+$$('input[name="tour-mode"]').forEach(input=>{
+  input.addEventListener("change", ()=> applyMode(currentMode(), true));
+});
+
+function modeFromHash(){
+  const h = (location.hash || "").replace(/^#/, "");
+  if(h === "map-auto" || h === "auto") return "auto";
+  if(h === "map-classic" || h === "classic") return "classic";
+  return DEFAULT_MODE;
+}
+
+$$("[data-lang]").forEach(b=> b.addEventListener("click", ()=>{ lang=b.dataset.lang; render(); }));
+
+$$("[data-theme-set]").forEach(b=> b.addEventListener("click", ()=>{
+  const want = b.dataset.themeSet;
+  const cur  = document.documentElement.getAttribute("data-theme");
+  if(cur === want){ document.documentElement.removeAttribute("data-theme"); }
+  else { document.documentElement.setAttribute("data-theme", want); }
+  syncTheme();
+}));
+
+function syncTheme(){
+  const cur = document.documentElement.getAttribute("data-theme");
+  $$("[data-theme-set]").forEach(b=> b.setAttribute("aria-pressed", String(b.dataset.themeSet===cur)));
+}
+
+syncTheme();
+applyMode(modeFromHash(), false);
+drawCharts();
+render();
+window.addEventListener("hashchange", ()=> applyMode(modeFromHash(), false));
+</script>
+
+</body>
+</html>

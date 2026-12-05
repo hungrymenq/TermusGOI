@@ -1,0 +1,73 @@
+# Screener window with a Moonbot-style coin table.
+# Column headers (Vol./ASK/Funding/…) are Moonbot domain tokens and remain untranslated in code.
+_version: 1
+
+screener.core_group_one: "%{n} ядро"
+screener.core_group_few: "%{n} ядра"
+screener.core_group_many: "%{n} ядер"
+screener.core_group_more_one: "ще %{n}"
+screener.core_group_more_few: "ще %{n}"
+screener.core_group_more_many: "ще %{n}"
+screener.footer_cores_one: "%{n} ядро"
+screener.footer_cores_few: "%{n} ядра"
+screener.footer_cores_many: "%{n} ядер"
+screener.empty_query_and_vol: "Немає монет за запитом «%{query}» (Vol. від %{vol})"
+screener.empty_vol_filter: "Немає монет із Vol. від %{vol} — очистіть фільтр"
+
+screener.window_title: "MoonTerminal — Скринер"
+# Three different reasons the coin table can be empty, three different sentences. `screener.empty`
+# is the only one that asks for an action, so it is reserved for the only case where that action
+# helps: no core is connected at all. A connected core that has not published a book yet gets
+# `screener.empty_no_data`, and a core hidden by the workspace preset gets the shared
+# `workspace.scope.all_hidden` instead of either.
+screener.empty: "Немає ринкових даних — підключіть ядро"
+screener.empty_no_data: "Ринкові дані ще не отримано"
+# A fourth: rows WERE published and the bottom bar's controls — the Type and Listed lists, a text
+# or volume filter — left none of them.
+screener.empty_filtered: "Під вибрані фільтри немає рядків"
+# A fifth: the Listed list emptied the table while its answers are still on their way — the
+# cores connected under a minute ago. `%{n}` is the whole seconds left; `Listed` is the column's
+# title and stays as it is.
+screener.listed_collecting: "Listed ще збирається: залишилось %{n} с"
+screener.coins: "монет"
+screener.all_cores: "Усі ядра"
+screener.cores_n: "Ядер: %{n}"
+screener.columns: "Колонки"
+# The cross-listing column and the list that filters it. The three values are Moonbot's own words for its
+# `ListedType` strategy filter and stay English in the filter menu.
+screener.listed_both: "Both"
+screener.listed_spot_only: "Spot Only"
+screener.listed_futures_only: "Futures Only"
+
+# Short localized captions for Type and Listed cells.
+screener.kind_short_spot: "Спот"
+screener.kind_short_futures: "Ф’юч"
+screener.kind_short_quarterly: "Кварт"
+screener.listed_short_both: "Обидва"
+screener.listed_short_spot_only: "Спот"
+screener.listed_short_futures_only: "Ф’юч"
+screener.default_view: "Типовий вигляд"
+screener.rows_per_core: "Рядок на кожне ядро"
+# The auto-figures column (docs-internal/AUTO_FIGURES.md 13.4): its filter list and approach box,
+# the Calculate button with its progress (`%{done}` of `%{total}` markets) and tooltips, the words a
+# cell shows, and what an empty table says while the filter has nothing to go by. The column's own
+# name is `auto_figures.title`, the event names are `auto_figures.event.*`.
+screener.af_approach: "Підхід ≤"
+screener.af_calculate: "Розрахувати"
+screener.af_progress: "Розрахунок %{done} / %{total}"
+screener.af_calculate_tip: "Знайти автофігури на всіх ринках скринера за локальним кешем 5-хвилинних свічок, рядками набору Main"
+screener.af_restart_tip: "Іде розрахунок — натисніть, щоб почати знову"
+screener.af_no_rows_tip: "У наборі автофігур Main немає увімкнених рядків"
+screener.af_nothing: "нічого"
+screener.af_short: "мало історії"
+screener.af_no_cache: "немає кешу"
+screener.af_unread: "кеш не прочитано"
+screener.af_stale: "кеш відстає %{age}"
+screener.af_press_calculate: "Натисніть «Розрахувати», щоб відібрати монети за автофігурами"
+screener.af_running: "Іде розрахунок автофігур…"
+# The row menu's copy entries (#1164): every listed coin, or those from the top of the current sort
+# through the clicked row, as one comma-separated line. The menu shows the count; %{n} in the toast
+# is that count.
+screener.copy_coins_on_screen: "Копіювати монети на екрані"
+screener.copy_coins_through_row: "Копіювати монети до цього рядка"
+screener.coins_copied: "Скопійовано монет: %{n}"

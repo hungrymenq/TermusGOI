@@ -1,0 +1,500 @@
+//! Navigation, labels and service status in the user's language.
+//!
+//! The transport never invents prose: every button, page label and status line it shows comes from
+//! here, through this crate's dictionary.
+
+use std::borrow::Cow;
+use std::sync::mpsc::SyncSender;
+
+use crate::t;
+use moon_core::config::telegram_menu::MenuItem;
+use moon_core::config::{Language, TelegramConfig};
+use moon_core::telegram::TelegramStatus;
+use moon_core::telegram::api::{KeyboardButton, ReplyKeyboardMarkup, ReplyMarkup};
+use moon_core::telegram::runtime::Response;
+use moon_core::venue::{CoreVenue, caption};
+
+/// Translate one caption key through this crate's dictionary.
+fn tr(key: &str) -> Cow<'_, str> {
+    t!(key)
+}
+
+/// Exchange section caption in the user's language, as every terminal core list spells it.
+pub(crate) fn section_label(venue: Option<&CoreVenue>) -> String {
+    caption::venue_section_label(venue, &tr)
+}
+
+/// Nonblocking localized response; a disconnected requester cannot stall the owner thread.
+pub(crate) fn answer(reply: &SyncSender<Response>, text: String) {
+    let _ = reply.try_send(Response::Text {
+        text,
+        keyboard: None,
+    });
+}
+/// The period and command help a chat gets for a request it cannot run; what the bot depends on
+/// is `host`'s.
+pub(crate) fn report_help(host: crate::HostKind) -> String {
+    match host {
+        crate::HostKind::Terminal => t!("telegram.report_help"),
+        crate::HostKind::Station => t!("telegram.report_help_station"),
+    }
+    .to_string()
+}
+
+/// Render service health through the Telegram locale domain.
+pub fn status_text(status: &TelegramStatus) -> String {
+    match status {
+        TelegramStatus::Stopping => t!("telegram.stopping"),
+        TelegramStatus::Disabled => t!("telegram.state.disabled"),
+        TelegramStatus::Starting => t!("telegram.state.starting"),
+        TelegramStatus::Unpaired | TelegramStatus::Paired { .. } => t!("telegram.state.connected"),
+        TelegramStatus::RateLimited { retry_after_secs } => {
+            t!("telegram.rate_limited", seconds = retry_after_secs)
+        }
+        TelegramStatus::Unavailable => t!("telegram.state.unavailable"),
+        TelegramStatus::Conflict => t!("telegram.state.conflict"),
+        TelegramStatus::Stopped => t!("telegram.stopped"),
+    }
+    .to_string()
+}
+
+/// The reply keyboard under the chat: the bot's configured menu (`TelegramConfig::bot`) limited to
+/// what this chat may use. Status is a station owner's only; a menu with nothing left to show
+/// keeps the Report section, so a chat is never left without a way in.
+pub(crate) fn navigation_keyboard(
+    host: crate::HostKind,
+    owner: bool,
+    telegram: &TelegramConfig,
+) -> ReplyMarkup {
+    let locale = rust_i18n::locale();
+    let mut rows = telegram
+        .bot
+        .menu
+        .visible(|item| keyboard_admits(item, host, owner));
+    if rows.is_empty() {
+        rows = vec![vec![MenuItem::Report]];
+    }
+    let keyboard = rows
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|item| KeyboardButton {
+                    text: button_text(item, locale.as_ref()),
+                    style: None,
+                })
+                .collect()
+        })
+        .collect();
+    // Not persistent: a chat can fold the keyboard away and open it with the keyboard icon, and
+    // Android's Back closes it and then leaves the chat instead of being swallowed by it.
+    ReplyMarkup::Reply(ReplyKeyboardMarkup {
+        keyboard,
+        resize_keyboard: true,
+        is_persistent: false,
+    })
+}
+
+/// The keyboard of a station's owner, whom the station's status answers: built on the station's
+/// loop, where its configuration is, for the reply sent from a thread
+/// ([`crate::station_status_reply`]).
+pub fn station_owner_navigation(telegram: &TelegramConfig) -> ReplyMarkup {
+    navigation_keyboard(crate::HostKind::Station, true, telegram)
+}
+
+/// Whether a chat's reply keyboard may carry `item`: Status only for a station's owner,
+/// Settings and Control only for the owner.
+pub(crate) fn keyboard_admits(item: MenuItem, host: crate::HostKind, owner: bool) -> bool {
+    match item {
+        MenuItem::Status => host == crate::HostKind::Station && owner,
+        MenuItem::Settings | MenuItem::Control => owner,
+        _ => true,
+    }
+}
+
+/// A menu item's caption with its glyph, as a button shows it in `locale`.
+pub(crate) fn button_text(item: MenuItem, locale: &str) -> String {
+    let key = format!("telegram.button_{}", item.id());
+    format!("{} {}", item_icon(item), t!(&key, locale = locale))
+}
+
+/// Stable glyphs are kept outside localization dictionaries and shared by rendering and aliases.
+fn item_icon(item: MenuItem) -> &'static str {
+    match item {
+        MenuItem::Today => "\u{1f4c5}",
+        MenuItem::Yesterday => "\u{23ee}",
+        MenuItem::Month => "\u{1f5d3}",
+        MenuItem::LastMonth => "\u{1f4c6}",
+        MenuItem::Daily => "\u{1f5d2}",
+        MenuItem::Custom => "\u{1f50e}",
+        MenuItem::Help => "\u{2139}\u{fe0f}",
+        MenuItem::Status => "\u{1f4e1}",
+        MenuItem::Report => "\u{1f4ca}",
+        MenuItem::Settings => "\u{2699}\u{fe0f}",
+        MenuItem::Control => "\u{1f39b}\u{fe0f}",
+    }
+}
+
+/// Page and transport keys whose text names what the bot depends on: a station has its own
+/// wording, under the same key with `_station` appended.
+const STATION_WORDED: &[&str] = &[
+    "mini_shell_denied",
+    "mini_shell_unreachable",
+    "mini_error_busy",
+    "report_delivery_failed",
+];
+
+/// The report-delivery failure a chat is shown; what the bot depends on is `host`'s.
+pub(crate) fn report_delivery_failed(host: crate::HostKind) -> String {
+    match host {
+        crate::HostKind::Terminal => t!("telegram.report_delivery_failed"),
+        crate::HostKind::Station => t!("telegram.report_delivery_failed_station"),
+    }
+    .to_string()
+}
+
+/// Compose Mini App page and shell labels, plus reply-button aliases in the UI locale domain.
+///
+/// Args:
+///     host: Which process runs the bot; a station swaps in its own wording ([`STATION_WORDED`]).
+///
+/// Returns:
+///     Page and shell labels in the current locale, plus reply-button aliases for every
+///     `Language::ALL` code so an earlier keyboard still works after a locale change.
+pub(crate) fn telegram_labels(host: crate::HostKind) -> std::collections::BTreeMap<String, String> {
+    let mut labels: std::collections::BTreeMap<String, String> = [
+        ("menu_miniapp".to_string(), t!("telegram.open").to_string()),
+        (
+            "mini_shell_checking".to_string(),
+            t!("telegram.mini_shell_checking").to_string(),
+        ),
+        (
+            "mini_shell_denied".to_string(),
+            t!("telegram.mini_shell_denied").to_string(),
+        ),
+        (
+            "mini_shell_unreachable".to_string(),
+            t!("telegram.mini_shell_unreachable").to_string(),
+        ),
+        ("refusal".to_string(), t!("telegram.refusal").to_string()),
+        ("locale".to_string(), rust_i18n::locale().to_string()),
+    ]
+    .into_iter()
+    .collect();
+    labels.insert(
+        "report_delivery_failed".into(),
+        t!("telegram.report_delivery_failed").to_string(),
+    );
+    // Keep old keyboard labels usable after the desktop locale changes.
+    for locale in Language::ALL.map(Language::code) {
+        // The keyboard's Mini App button is gone; one still installed opens the app.
+        for (name, icon) in [
+            ("home", "\u{1f4ca}"),
+            ("help", "\u{2753}"),
+            ("miniapp", "\u{1f4f1}"),
+        ] {
+            let key = format!("telegram.button_{name}");
+            labels.insert(
+                format!("button_{name}_legacy_emoji_{locale}"),
+                format!("{icon} {}", t!(&key, locale = locale)),
+            );
+        }
+        // Status is a station's own: only its labels carry it (below).
+        for item in MenuItem::ALL.into_iter().filter(|&i| i != MenuItem::Status) {
+            labels.insert(
+                format!("button_{}_emoji_{locale}", item.id()),
+                button_text(item, locale),
+            );
+        }
+        for name in ["today", "yesterday", "month", "lastmonth", "daily", "home"] {
+            let key = format!("telegram.button_{name}");
+            labels.insert(
+                format!("button_{name}_{locale}"),
+                t!(&key, locale = locale).to_string(),
+            );
+        }
+        labels.insert(
+            format!("button_miniapp_{locale}"),
+            t!("telegram.mini_open", locale = locale).to_string(),
+        );
+        labels.insert(
+            format!("button_help_{locale}"),
+            t!("telegram.button_help", locale = locale).to_string(),
+        );
+    }
+    // The command list the chat's menu button shows (`setMyCommands`): what every chat may use.
+    for (command, key) in [
+        ("today", "telegram.button_today"),
+        ("yesterday", "telegram.button_yesterday"),
+        ("month", "telegram.button_month"),
+        ("lastmonth", "telegram.button_lastmonth"),
+        ("daily", "telegram.help_daily"),
+        ("hour", "telegram.help_hour"),
+        ("help", "telegram.button_help"),
+    ] {
+        labels.insert(format!("command_{command}"), t!(key).to_string());
+    }
+    for key in MINI_LABEL_KEYS {
+        let path = format!("telegram.{key}");
+        labels.insert((*key).to_string(), t!(&path).to_string());
+    }
+    for (kind, panel_key) in moon_core::feed::fault_keys::FAULT_KIND_SHORT_KEYS {
+        let path = (*panel_key).to_string();
+        labels.insert(format!("mini_fault_{kind}"), t!(&path).to_string());
+    }
+    if host == crate::HostKind::Station {
+        for key in STATION_WORDED {
+            let path = format!("telegram.{key}_station");
+            labels.insert((*key).to_string(), t!(&path).to_string());
+        }
+        // Only a station's bot knows its status button: a terminal's never parses it.
+        for locale in Language::ALL.map(Language::code) {
+            labels.insert(
+                format!("button_status_emoji_{locale}"),
+                button_text(MenuItem::Status, locale),
+            );
+            labels.insert(
+                format!("button_status_{locale}"),
+                t!("telegram.button_status", locale = locale).to_string(),
+            );
+        }
+    }
+    labels
+}
+
+/// Mini App page keys. Values live in the locale files; this list only wires the lookup.
+const MINI_LABEL_KEYS: &[&str] = &[
+    "mini_title",
+    "mini_tab_report",
+    "mini_tab_cores",
+    "mini_tab_settings",
+    "mini_settings_err_cores",
+    "mini_settings_err_invalid",
+    "mini_settings_err_save",
+    "mini_settings_err_stale",
+    "mini_settings_trades",
+    "mini_settings_down",
+    "mini_settings_all_cores",
+    "mini_settings_min_volume",
+    "mini_settings_profit_at_least",
+    "mini_settings_loss_at_least",
+    "mini_settings_trades_hint",
+    "mini_settings_after_minutes",
+    "mini_settings_save",
+    "mini_settings_saved",
+    "mini_settings_notifications",
+    "mini_settings_chat_note",
+    "mini_settings_summary_trades",
+    "mini_settings_summary_cores",
+    "mini_settings_summary_off",
+    "mini_settings_search_cores",
+    "mini_settings_selected",
+    "mini_settings_no_cores",
+    "mini_period_today",
+    "mini_period_yesterday",
+    "mini_period_month",
+    "mini_period_lastmonth",
+    "mini_report_total",
+    "mini_report_by_exchange",
+    "mini_report_by_core",
+    "report_days",
+    "report_date",
+    "report_trades",
+    "mini_report_orders",
+    "mini_unvalued",
+    "mini_core_ready",
+    "mini_core_connecting",
+    "mini_core_stage",
+    "mini_core_failed",
+    "mini_core_disconnected",
+    "mini_cores_online",
+    "mini_ping",
+    "mini_exch_ping",
+    "mini_cpu",
+    "mini_unit_ms",
+    "mini_unit_pct",
+    "mini_fault",
+    "mini_balance_stale",
+    "mini_balance_awaiting",
+    "mini_balance_unpriced",
+    "mini_coin_unpriced",
+    "mini_cores_total",
+    "mini_cores_today",
+    "mini_partial",
+    "mini_orders_volume",
+    "mini_orders_entry",
+    "mini_orders_to_entry",
+    "mini_empty_report",
+    "mini_empty_cores",
+    "mini_empty_orders",
+    "mini_error_read",
+    "mini_error_busy",
+    "mini_error_stale_session",
+    "mini_error_network",
+    "mini_retry",
+    "mini_loading",
+    "mini_updated",
+    "mini_updated_now",
+    "mini_updated_secs",
+    "mini_updated_mins",
+    "mini_refresh",
+    "mini_stale_data",
+    "mini_report_core_orders",
+    "mini_report_unvalued_n",
+    "mini_show_all",
+    "mini_cores_problems",
+    "mini_online",
+    "mini_orders_summary",
+    "mini_cancel",
+    "mini_cancel_confirm",
+    "mini_panic_sell",
+    "mini_panic_off",
+    "mini_panic_confirm",
+    "mini_panic_off_confirm",
+    "mini_cmd_failed",
+    "mini_cmd_sent",
+    "mini_cmd_not_found",
+    "mini_cmd_unknown",
+    "mini_trading",
+    "mini_autodetect",
+    "mini_cancel_all",
+    "mini_all_cores",
+    "mini_cores_trading_on_confirm",
+    "mini_cores_trading_off_confirm",
+    "mini_cores_auto_on_confirm",
+    "mini_cores_auto_off_confirm",
+    "mini_cmd_partial",
+    "mini_cmd_partial_offline",
+    "mini_cmd_offline",
+    "mini_cancel_all_confirm",
+    "mini_cmd_core_not_found",
+    "mini_tab_trades",
+    "mini_deals_open",
+    "mini_deals_closed",
+    "mini_tab_strategies",
+    "mini_empty_trades",
+    "mini_trades_shown_one",
+    "mini_trades_shown_few",
+    "mini_trades_shown_many",
+    "mini_empty_strategies",
+    "mini_trade_entry",
+    "mini_trade_exit",
+    "mini_trade_qty",
+    "mini_trade_volume",
+    "mini_trade_duration",
+    "mini_trade_strategy",
+    "mini_trade_manual",
+    "mini_trade_closed",
+    "mini_duration_dh",
+    "mini_duration_hm",
+    "mini_duration_ms",
+    "mini_strategy_root",
+    "mini_strategy_pending",
+    "mini_strategy_timed_out",
+    "mini_version",
+    "mini_memory",
+    "mini_free_memory",
+    "mini_unit_mb",
+    "mini_reconnect",
+    "mini_back",
+    "mini_close",
+    "mini_balances_show",
+    "mini_balances_hide",
+    "mini_start_all",
+    "mini_stop_all",
+    "mini_on_of",
+    "mini_orders_n_one",
+    "mini_orders_n_few",
+    "mini_orders_n_many",
+    "mini_chart_range_deal",
+    "mini_chart_range_30",
+    "mini_chart_range_300",
+    "mini_chart_span_2",
+    "mini_chart_span_5",
+    "mini_chart_span_15",
+    "mini_chart_follow",
+    "mini_chart_live",
+    "mini_chart_stale_one",
+    "mini_chart_stale_few",
+    "mini_chart_stale_many",
+    "mini_chart_offline",
+    "mini_chart_loading",
+    "mini_chart_no_tape",
+    "mini_chart_no_tape_note",
+    "mini_chart_live_no_tape",
+    "mini_chart_live_no_tape_note",
+    "mini_chart_archive",
+    "mini_chart_archive_note",
+    "mini_chart_catchup",
+    "mini_chart_catchup_note",
+    "mini_chart_error",
+    "mini_chart_error_note",
+    "mini_chart_tick_buy",
+    "mini_chart_tick_sell",
+    "mini_chart_deal_marks",
+    "mini_chart_buy_order",
+    "mini_chart_sell_order",
+    "mini_chart_take",
+    "mini_chart_stop",
+    "mini_chart_entry",
+    "mini_chart_price_now",
+    "mini_chart_level_buy",
+    "mini_chart_level_take",
+    "mini_chart_level_stop",
+    "mini_chart_level_entry",
+    "mini_chart_source_recorder",
+    "mini_chart_source_terminal",
+    "mini_chart_source_exchange",
+    "mini_chart_source_archive",
+    "mini_chart_in_frame_one",
+    "mini_chart_in_frame_few",
+    "mini_chart_in_frame_many",
+    "mini_chart_dot_size",
+    "mini_chart_thinned",
+    "mini_chart_live_stream",
+    "mini_chart_stale_note",
+    "mini_chart_frozen",
+    "mini_chart_closing",
+    "mini_chart_closing_late",
+    "mini_chart_closed",
+    "mini_chart_buy",
+    "mini_chart_sell",
+    "mini_chart_qty",
+    "mini_chart_exit_reason",
+    "mini_chart_now",
+    "mini_chart_to_take",
+    "mini_chart_to_stop",
+    "mini_chart_ago",
+    "mini_coin_open",
+    "mini_coin_in_work",
+    "mini_coin_none_in_work",
+    "mini_coin_market_all",
+    "mini_coin_since_open",
+    "mini_coin_order_price",
+    "mini_coin_connecting",
+    "mini_coin_mode_ticks",
+    "mini_coin_mode_1m",
+    "mini_coin_mode_5m",
+    "mini_coin_mode_15m",
+    "mini_coin_watch_title",
+    "mini_coin_watch_note",
+    "mini_coin_loading",
+    "mini_coin_live_note",
+    "mini_coin_watch_scale",
+    "mini_coin_candle_up",
+    "mini_coin_candle_down",
+    "mini_coin_long_entry",
+    "mini_coin_short_entry",
+    "mini_coin_deals_hint",
+    "mini_coin_here",
+    "mini_coin_cores_n",
+    "mini_coin_here_hint",
+    "mini_coin_empty",
+    "mini_coin_empty_note",
+    "mini_coin_price",
+    "mini_coin_to_price",
+    "mini_coin_pnl",
+    "mini_coin_entry_exit",
+];
+
+#[cfg(test)]
+mod tests;
