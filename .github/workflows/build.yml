@@ -34,10 +34,16 @@ jobs:
           python tools/generate-ssh-test-keys.py
       - name: Проверить клиент
         run: cargo check --locked --workspace
+      - name: Собрать тестовые программы клиента
+        run: cargo test --locked --workspace --lib --no-run
       - name: Прогнать тесты библиотек клиента
+        shell: bash
         run: |
-          $gitRoot = Split-Path (Split-Path (Get-Command git).Source -Parent) -Parent
-          $env:Path += ";$gitRoot\usr\bin"
+          tools_dir=$(mktemp -d)
+          trap 'rm -f -- "$tools_dir/python3"; rmdir -- "$tools_dir"' EXIT
+          printf '%s\n' '#!/bin/sh' 'exec python "$@"' > "$tools_dir/python3"
+          chmod +x "$tools_dir/python3"
+          export PATH="$tools_dir:/usr/bin:$PATH"
           cargo test --locked --workspace --lib
       - name: Собрать терминал
         run: cargo build --locked --release -p moon-ui-gpui --bin moonterminal

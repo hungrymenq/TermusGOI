@@ -18,13 +18,12 @@ cargo +1.100.0 check --locked --manifest-path client/Cargo.toml --workspace
 cargo +1.100.0 test --locked --manifest-path server/Cargo.toml -p nautilus-bridge --test e2e_sim_quic
 ```
 
-Для тестов `moon-remote` потребуются OpenSSL, `sh` из Git for Windows и одноразовые ключи. Укажите каталог Git в команде, если он отличается от стандартного.
+Для тестов импорта ключей в `moon-remote` потребуются OpenSSL и одноразовые ключи.
 
 ```powershell
 python -m pip install cryptography bcrypt
 python client/tools/generate-ssh-test-keys.py
-$env:Path += ';C:\Program Files\Git\usr\bin'
-cargo +1.100.0 test --locked --manifest-path client/Cargo.toml -p moon-remote --lib
+cargo +1.100.0 test --locked --manifest-path client/Cargo.toml -p moon-remote --lib keys::tests
 ```
 
 ## Развёртывание (Deployment)
